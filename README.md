@@ -1,23 +1,26 @@
-# ELIFA Kıble & Cami Pusulası
+# Elifa Kıble & Cami Pusulası
 
-ELIFA Platform için geliştirilen Kıble yönü ve yakın cami bulma PWA/TWA uygulaması.
+Public-safe GitHub/Netlify paketi.
 
-Bu public-safe sürümde Google API key doğrudan `index.html` içinde tutulmaz. Yakındaki cami araması Netlify Function üzerinden yapılır.
+Bu paket, ELIFA Platform'un Kıble yönü ve yakındaki camiler uygulamasının **GitHub'a yüklenebilir temiz sürümüdür**.
 
-## Özellikler
+## İçerik
 
-- Kıble yönü gösterimi
-- Yakındaki camileri bulma
-- Mobil uyumlu arayüz
-- Netlify deploy desteği
-- Google Places API key public repo içinde tutulmaz
+- `index.html` — uygulama arayüzü
+- `netlify.toml` — Netlify yapılandırması
+- `_redirects` — Netlify routing
+- `netlify/functions/nearby-mosques.mjs` — Google Places API proxy fonksiyonu
+- `.gitignore` — key/AAB/APK koruması
+- `SECURITY.md` — güvenlik standardı
 
-## Netlify environment variable
+## API key güvenliği
 
-Google Places API key Netlify üzerinde şu environment variable ile saklanmalıdır:
+Google Places API anahtarı artık `index.html` içinde değildir.
+
+Netlify'de şu environment variable eklenmelidir:
 
 ```text
-GOOGLE_PLACES_API_KEY
+GOOGLE_PLACES_API_KEY=BURAYA_GOOGLE_PLACES_API_KEY
 ```
 
 Netlify yolu:
@@ -26,35 +29,30 @@ Netlify yolu:
 Site settings → Environment variables → Add variable
 ```
 
-## Dosya yapısı
-
-```text
-.
-├── index.html
-├── netlify.toml
-├── _redirects
-├── netlify/functions/nearby-mosques.mjs
-├── README.md
-├── SECURITY.md
-└── .gitignore
-```
-
-## Güvenlik
-
-Bu repoya aşağıdaki dosyalar yüklenmez:
+## GitHub'a konmayacak dosyalar
 
 ```text
 *.keystore
 *.jks
+*.p12
+*.pem
 *.aab
 *.apk
-.env
 keystore-base64.txt
 signing-key-info.txt
+.env
 ```
 
-## Platform
+## Yayın
 
-- Web/PWA: Netlify
-- Android: TWA / Google Play
-- Ürün ailesi: ELIFA Platform
+Netlify ayarları:
+
+```text
+Build command: boş
+Publish directory: .
+Functions directory: netlify/functions
+```
+
+## Not
+
+Bu repo public yapılabilir şekilde temizlenmiştir; yine de gerçek Play Store AAB ve signing key dosyaları yalnızca Drive/kasa içinde tutulmalıdır.

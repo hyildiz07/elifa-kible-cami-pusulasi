@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover, user-scalable=no">
+<title>ELIFA Platform · Kıble Pusulası</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@300;400;450;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* === MARKA VARSAYILANI (değişmez kimlik) === */
+    --beyaz:#ffffff;
+    --parlamento:#1f3a68;
+    --parlamento-koyu:#16294a;
+    --yildiz-mavisi:#476393;
+    --mavi-gri:#6b7793;
+    --hilal:#141414;
+    --cizgi:rgba(31,58,104,.16);
+
+    /* === KULLANICI TEMASI: her öğe ayrı renk (varsayılanlar markadan türetilir) ===
+       Bu değişkenler tema panelinden canlı değiştirilir; hiçbiri ayarlanmazsa
+       görünüm marka varsayılanıyla birebir aynıdır. */
+    --t-zemin:var(--beyaz);          /* arka plan */
+    --t-igne:var(--parlamento);      /* kuzey yıldızı / iğne */
+    --t-igne-koyu:var(--parlamento-koyu);
+    --t-igne-acik:var(--yildiz-mavisi);
+    --t-hilal:var(--hilal);          /* hilal */
+    --t-halka:var(--parlamento);     /* halka & çizgiler & çentikler taban rengi */
+    --t-kabe:var(--parlamento);      /* Kâbe işareti */
+    --t-buton:var(--parlamento);     /* buton */
+    --t-yazi:var(--parlamento);      /* ana derece yazısı */
+    --t-yazi-ikincil:var(--mavi-gri);/* alt etiketler */
+    --t-cizgi:var(--cizgi);
+    --t-yuz-orta:#f4f7fc;            /* kadran iç yüzeyi degrade — orta durak */
+    --t-yuz-dis:#e7edf6;             /* kadran iç yüzeyi degrade — dış durak */
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;}
+  body{
+    background:var(--t-zemin);color:var(--t-yazi);transition:background .4s ease,color .4s ease;
+    font-family:'Lora',Georgia,serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{
+    height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:clamp(5px,1.4vh,13px);
+    padding:max(10px,env(safe-area-inset-top)) 16px max(12px,env(safe-area-inset-bottom));
+  }
+  .brandmark{
+    font-family:'Lora',Georgia,serif;font-size:clamp(18px,5vw,23px);letter-spacing:.01em;line-height:1;
+  }
+  .brandmark .e{color:var(--parlamento);font-weight:600;}
+  .brandmark .p{color:var(--mavi-gri);font-weight:400;}
+  .eyebrow{
+    font-family:system-ui,-apple-system,sans-serif;
+    font-size:11px;letter-spacing:.32em;text-transform:uppercase;
+    color:var(--mavi-gri);font-weight:600;
+  }
+
+  .compass-wrap{position:relative;width:min(82vw,43vh);aspect-ratio:1/1;flex:0 0 auto;}
+  .compass-wrap svg{width:100%;height:100%;display:block;overflow:visible;}
+  #dial{transition:none;transform-origin:200px 200px;will-change:transform;}
+  /* tiltDot: konumu JS her köprü çağrısında yazıyor; CSS transition EKLEMİYORUZ —
+     #dial'da da bilerek yok, JS'in kendi yumuşatmasıyla çakışıp çift-gecikme/titreme
+     yaratmasın diye (bu proje boyunca öğrendiğimiz bir ders). */
+  #tiltDot{transition:none;}
+  #tiltDot.level{fill:var(--t-igne);}
+  .aligned-glow{opacity:0;transition:opacity .4s ease;}
+  .is-aligned .aligned-glow{opacity:1;}
+  .lubber{filter:none;}
+
+  .readout{text-align:center;}
+  .qibla-big{font-family:'Lora',serif;font-size:clamp(42px,12.5vh,70px);font-weight:400;line-height:.92;color:var(--parlamento);letter-spacing:.01em;font-variant-numeric:lining-nums;}
+  .qibla-big .deg{font-family:'Lora',serif;font-size:.38em;font-weight:400;vertical-align:.62em;color:var(--t-igne-acik);margin-left:.06em;opacity:.85;}
+  .qibla-label{
+    font-family:system-ui,sans-serif;font-size:11px;letter-spacing:.32em;text-transform:uppercase;
+    color:var(--parlamento);margin-top:5px;font-weight:600;
+  }
+  .status{margin-top:9px;min-height:1.3em;font-size:13.5px;color:#46546f;line-height:1.35;transition:color .3s;padding:0 6px;}
+  .status.ok{color:var(--parlamento);font-weight:600;}
+  .status.warn{color:var(--parlamento);font-weight:500;}
+
+  .meta{display:flex;justify-content:center;gap:26px;margin-top:11px;font-family:system-ui,sans-serif;}
+  .meta div{display:flex;flex-direction:column;align-items:center;gap:2px;}
+  .meta .k{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--mavi-gri);}
+  .meta .v{font-size:16px;color:var(--parlamento);font-family:'Lora',serif;}
+
+  .actions{margin-top:2px;}
+  button{
+    font-family:'Lora',serif;font-size:15px;cursor:pointer;border-radius:999px;
+    padding:12px 26px;border:1px solid var(--parlamento);background:var(--parlamento);color:#fff;
+    letter-spacing:.02em;transition:transform .12s,background .2s;
+  }
+  button:hover{background:var(--parlamento-koyu);}
+  button:active{transform:translateY(1px);}
+  button:focus-visible{outline:2px solid var(--parlamento);outline-offset:3px;}
+  button[hidden]{display:none;}
+  .actions{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;}
+  .btn-outline{
+    background:#fff;color:var(--parlamento);border:1px solid var(--parlamento);
+    display:inline-flex;align-items:center;gap:6px;font-size:13.5px;padding:10px 18px;
+  }
+  .btn-outline:hover{background:#f3f6fb;}
+  .btn-outline svg{flex:0 0 auto;display:block;}
+  .btn-outline[hidden]{display:none;}
+
+  .site{
+    font-family:system-ui,-apple-system,sans-serif;
+    font-size:12px;letter-spacing:.22em;color:#46546f;text-decoration:none;
+    border-bottom:1px solid transparent;padding-bottom:2px;
+    transition:color .2s,border-color .2s;
+  }
+  .site:hover,.site:focus-visible{color:var(--parlamento);border-color:var(--cizgi);outline:none;}
+
+  @media (prefers-reduced-motion:reduce){#dial{transition:none;}}
+
+  /* ===== Tema (renk) butonu — sağ üst ===== */
+  #btnTheme{
+    position:fixed;top:max(14px,env(safe-area-inset-top));right:16px;z-index:6;
+    width:40px;height:40px;border-radius:50%;border:1px solid var(--t-halka);
+    background:var(--t-zemin);display:flex;align-items:center;justify-content:center;padding:0;
+    box-shadow:0 2px 8px rgba(20,30,50,.10);transition:opacity .6s ease;
+  }
+  #btnTheme svg{width:19px;height:19px;display:block;}
+
+  /* ===== Kalibrasyon rehberi (8 çizme) ===== */
+  #calib{
+    position:fixed;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;
+    background:rgba(255,255,255,.94);backdrop-filter:blur(3px);padding:32px;text-align:center;
+  }
+  #calib.show{display:flex;}
+  #calib .c-title{font-family:'Lora',serif;font-size:21px;font-weight:600;color:var(--parlamento);margin-bottom:6px;}
+  #calib .c-sub{font-family:system-ui,sans-serif;font-size:14px;line-height:1.5;color:#46546f;max-width:300px;margin-bottom:26px;}
+  #calib .fig{width:200px;height:130px;}
+  #calib .phone8{
+    offset-path:path('M40 65 C40 30 90 30 100 65 C110 100 160 100 160 65 C160 30 110 30 100 65 C90 100 40 100 40 65 Z');
+    offset-rotate:auto;
+    animation:trace8 3.4s linear infinite;
+  }
+  @keyframes trace8{from{offset-distance:0%;}to{offset-distance:100%;}}
+  #calib .c-note{font-family:system-ui,sans-serif;font-size:12px;color:var(--mavi-gri);margin-top:24px;}
+
+  /* ===== Renkler & Temalar paneli (alt sayfa) ===== */
+  #themeScrim{position:fixed;inset:0;z-index:30;background:rgba(8,12,22,.46);opacity:0;pointer-events:none;transition:opacity .3s ease;}
+  #themeScrim.show{opacity:1;pointer-events:auto;}
+  #themeSheet{
+    position:fixed;left:0;right:0;bottom:0;z-index:31;transform:translateY(100%);
+    transition:transform .34s cubic-bezier(.22,.9,.3,1);
+    background:linear-gradient(180deg,#fff 0%,#fbfcfe 100%);
+    border-radius:26px 26px 0 0;border-top:1px solid rgba(200,162,74,.4);
+    box-shadow:0 -18px 50px rgba(8,16,32,.28);
+    padding:14px 20px max(22px,env(safe-area-inset-bottom));max-height:88dvh;overflow-y:auto;
+    font-family:'Lora',serif;
+  }
+  #themeSheet.show{transform:translateY(0);}
+  .ts-grab{width:40px;height:4px;border-radius:3px;background:linear-gradient(90deg,#dbe1ea,#c8a24a55,#dbe1ea);margin:0 auto 14px;}
+  .ts-head{display:flex;align-items:center;justify-content:space-between;}
+  .ts-title-wrap{display:flex;align-items:center;gap:9px;}
+  .ts-title-icon{width:30px;height:30px;border-radius:9px;background:linear-gradient(160deg,var(--parlamento),var(--parlamento-koyu));display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(31,58,104,.35);}
+  .ts-title{font-size:19px;font-weight:600;color:var(--parlamento);}
+  /* büyük, kaliteli kapatma butonu */
+  .ts-close{
+    flex:0 0 auto;width:38px;height:38px;min-width:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    background:#fff;border:1px solid var(--cizgi);box-shadow:0 2px 6px rgba(20,30,50,.10);padding:0;
+  }
+  .ts-close svg{width:18px;height:18px;display:block;}
+  .ts-head{gap:10px;}
+  .ts-sub{font-family:system-ui,sans-serif;font-size:12px;color:var(--mavi-gri);margin:8px 0 16px;padding-left:39px;}
+  .ts-section{font-family:system-ui,sans-serif;font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:#c8a24a;font-weight:700;margin:4px 0 12px;display:flex;align-items:center;gap:8px;}
+  .ts-section::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(200,162,74,.5),transparent);}
+  .ts-themes{display:block;padding:2px 0 4px;}
+  .ts-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 6px;margin-bottom:6px;}
+  .ts-subsec{font-family:system-ui,sans-serif;font-size:12px;font-weight:700;color:var(--parlamento);letter-spacing:.04em;margin:14px 2px 12px;padding-left:9px;border-left:3px solid #c8a24a;}
+  .ts-chip{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:8px;background:none;border:none;padding:0;}
+  .ts-ring{width:62px;height:62px;border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative;border:2px solid transparent;}
+  .ts-ring.sel{border-color:#c8a24a;box-shadow:0 0 0 4px rgba(200,162,74,.16),0 4px 14px rgba(200,162,74,.25);}
+  .ts-ring .ck{position:absolute;bottom:-2px;right:-2px;width:19px;height:19px;border-radius:50%;background:linear-gradient(160deg,#ecc874,#c8a24a);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;font-family:system-ui;}
+  .ts-mini{width:54px;height:54px;border-radius:50%;box-shadow:0 2px 6px rgba(10,20,40,.18),inset 0 0 0 1px rgba(255,255,255,.4);}
+  .ts-clabel{font-family:system-ui,sans-serif;font-size:10.5px;color:#3a4150;font-weight:600;}
+  .ts-card{background:#fff;border:1px solid var(--cizgi);border-radius:18px;padding:4px 16px;box-shadow:0 2px 10px rgba(20,30,50,.05);margin-top:2px;}
+  .ts-row{display:flex;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid #f0f2f6;background:none;border-left:none;border-right:none;border-top:none;width:100%;text-align:left;}
+  .ts-row:last-child{border-bottom:none;}
+  .ts-gem{width:34px;height:34px;border-radius:50%;flex:0 0 auto;border:1px solid rgba(0,0,0,.08);box-shadow:0 2px 5px rgba(0,0,0,.18),inset 0 -3px 6px rgba(0,0,0,.15),inset 0 2px 3px rgba(255,255,255,.55);}
+  .ts-rtext{flex:1;}
+  .ts-rname{font-family:'Lora',serif;font-size:14.5px;color:#222;font-weight:500;}
+  .ts-rhex{font-family:monospace;font-size:10.5px;color:var(--mavi-gri);margin-top:2px;}
+  .ts-chev{color:#cfd6e2;font-family:system-ui;font-size:19px;}
+  .ts-actions{display:flex;justify-content:space-between;align-items:center;margin-top:18px;}
+  .ts-reset{font-family:system-ui,sans-serif;font-size:12.5px;color:var(--mavi-gri);background:none;border:none;}
+  .ts-apply{font-family:'Lora',serif;font-size:14.5px;font-weight:600;background:linear-gradient(160deg,var(--parlamento),var(--parlamento-koyu));color:#fff;padding:12px 30px;border-radius:999px;border:none;box-shadow:0 6px 16px rgba(31,58,104,.32);}
+  .ts-hint{font-family:system-ui,sans-serif;font-size:11.5px;color:var(--mavi-gri);text-align:center;margin-top:14px;line-height:1.5;}
+
+  /* tek renk seçici diyalog */
+
+
+
+
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="brandmark"><span class="e">ELIFA</span> <span class="p">Platform</span></div>
+  <div class="eyebrow">Kıble Pusulası</div>
+
+  <div class="compass-wrap" id="wrap">
+    <svg viewBox="0 0 400 400" role="img" aria-label="ELIFA Platform Kıble Pusulası">
+      <defs>
+        <radialGradient id="face" cx="50%" cy="44%" r="62%">
+          <stop offset="0%" stop-color="var(--t-zemin)"/><stop offset="70%" stop-color="var(--t-yuz-orta)"/><stop offset="100%" stop-color="var(--t-yuz-dis)"/>
+        </radialGradient>
+        <linearGradient id="rose" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--t-igne-acik)"/><stop offset="50%" stop-color="var(--t-igne)"/><stop offset="100%" stop-color="var(--t-igne-koyu)"/>
+        </linearGradient>
+        <linearGradient id="navygrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--t-igne-acik)"/><stop offset="100%" stop-color="var(--t-igne-koyu)"/>
+        </linearGradient>
+        <filter id="roseGlow" x="-40%" y="-40%" width="180%" height="180%">
+          <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="var(--t-igne)" flood-opacity="0.20"/>
+        </filter>
+        <filter id="softGlow" x="-60%" y="-60%" width="220%" height="220%">
+          <feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+
+      <circle cx="200" cy="200" r="192" fill="none" stroke="var(--t-halka)" stroke-opacity=".35" stroke-width="1"/>
+      <circle cx="200" cy="200" r="186" fill="url(#face)" stroke="var(--t-halka)" stroke-opacity=".25" stroke-width="1"/>
+      <circle cx="200" cy="200" r="171" fill="none" stroke="var(--t-halka)" stroke-opacity=".12" stroke-width="1"/>
+      <circle class="aligned-glow" cx="200" cy="200" r="186" fill="none" stroke="var(--t-igne)" stroke-width="2.5" filter="url(#softGlow)"/>
+
+      <g id="dial">
+        <g id="dialMotif"></g>
+        <g id="ticks"></g>
+        <g transform="translate(200,200) scale(0.439) translate(-348.5,-347.5)">
+          <path transform="translate(285,2)" fill="var(--t-hilal)" stroke="none" d="M0 0 C0 0.66 0 1.32 0 2 C-0.674 2.186 -1.347 2.372 -2.041 2.563 C-9.702 4.681 -17.353 6.832 -25 9 C-25.797 9.223 -26.595 9.447 -27.416 9.677 C-44.296 14.447 -60.289 21.802 -75.826 29.874 C-78.289 31.15 -80.762 32.406 -83.234 33.664 C-92.888 38.607 -102.159 43.687 -111 50 C-112.37 50.949 -113.741 51.897 -115.113 52.844 C-126.567 60.782 -137.187 69.263 -147.434 78.723 C-149.637 80.678 -151.852 82.42 -154.25 84.125 C-157.753 86.662 -160.385 89.554 -163.152 92.863 C-165.8 95.925 -168.69 98.715 -171.594 101.531 C-189.552 119.956 -204.208 141.784 -217 164 C-217.536 164.921 -218.071 165.841 -218.623 166.79 C-261.18 240.443 -272.606 333.771 -251.188 416.062 C-250.183 419.727 -249.109 423.366 -248 427 C-247.856 427.475 -247.856 427.475 -247.13 429.881 C-237.988 459.709 -225.155 488.879 -208 515 C-207.696 515.48 -207.696 515.48 -206.16 517.91 C-201.546 525.072 -196.384 531.667 -191.012 538.262 C-188.653 541.164 -186.389 544.122 -184.155 547.121 C-179.694 553.09 -174.858 558.349 -169.512 563.523 C-167.415 565.591 -165.507 567.679 -163.625 569.938 C-156.26 578.536 -147.344 585.899 -138.535 592.965 C-136.728 594.416 -134.945 595.897 -133.18 597.398 C-127.482 602.158 -121.263 606.262 -115.168 610.491 C-113.26 611.819 -111.363 613.163 -109.469 614.512 C-98.575 622.143 -86.84 628.291 -75.052 634.414 C-73.213 635.369 -71.378 636.332 -69.55 637.309 C-42.27 651.852 -10.093 660.174 20.125 665.75 C21.196 665.949 22.267 666.148 23.371 666.353 C41.206 669.462 59.051 670.383 77.125 670.312 C77.614 670.312 77.614 670.312 80.089 670.307 C95.906 670.258 111.363 669.561 127 667 C128.045 666.834 129.089 666.667 130.166 666.496 C165.155 660.768 198.42 649.993 230 634 C231.033 633.483 232.066 632.966 233.131 632.434 C244.692 626.641 255.588 620.694 266 613 C267.388 612.027 268.779 611.059 270.172 610.094 C278.41 604.382 286.36 598.501 294 592 C294.502 591.59 294.502 591.59 297.043 589.516 C304.687 583.215 311.789 576.42 318.812 569.438 C319.248 569.006 319.248 569.006 321.453 566.825 C327.391 560.859 332.771 554.592 338 548 C339.097 546.641 340.195 545.283 341.293 543.926 C342.258 542.722 343.223 541.517 344.188 540.312 C344.428 540.013 344.428 540.013 345.646 538.498 C351.701 530.936 357.248 523.265 362.312 515 C362.596 514.539 362.596 514.539 364.03 512.204 C383.929 479.638 399.504 444.308 408 407 C408.33 407 408.66 407 409 407 C408.518 415.695 406.516 423.969 404.375 432.375 C404.196 433.084 404.016 433.793 403.832 434.523 C390.046 488.77 361.63 537.098 325 579 C324.553 579.513 324.106 580.026 323.645 580.555 C316.209 589.038 308.12 596.717 299.814 604.334 C298.261 605.761 296.717 607.198 295.176 608.637 C289.118 614.227 282.682 619.183 276 624 C275.361 624.463 274.723 624.926 274.065 625.403 C244.265 646.958 212.063 664.645 177 676 C176.031 676.322 175.063 676.644 174.065 676.976 C138.713 688.697 102.735 694.239 65.562 694.188 C65.122 694.187 65.122 694.187 62.894 694.185 C-18.314 693.998 -95.12 664.882 -158 614 C-159.027 613.18 -160.055 612.36 -161.113 611.516 C-169.497 604.669 -177.147 597.065 -184.812 589.438 C-185.348 588.907 -185.884 588.376 -186.437 587.829 C-193.429 580.89 -199.906 573.757 -206 566 C-206.609 565.239 -207.219 564.479 -207.846 563.695 C-230.725 535.095 -248.334 503.938 -262 470 C-262.348 469.136 -262.697 468.272 -263.056 467.381 C-274.831 437.786 -281.558 405.748 -284 374 C-284.027 373.659 -284.027 373.659 -284.167 371.933 C-286.596 340.748 -284.593 309.736 -279 279 C-278.821 277.977 -278.642 276.954 -278.458 275.9 C-274.171 251.569 -266.879 228.62 -257 206 C-256.627 205.136 -256.255 204.273 -255.871 203.383 C-248.325 185.951 -239.741 169.67 -229.218 153.854 C-227.589 151.374 -226.049 148.843 -224.5 146.312 C-220.554 140.091 -215.97 134.389 -211.345 128.665 C-210.116 127.144 -208.898 125.615 -207.68 124.086 C-203.2 118.514 -198.516 113.185 -193.629 107.97 C-191.528 105.72 -189.714 103.571 -188 101 C-187.34 101 -186.68 101 -186 101 C-185.743 100.414 -185.486 99.827 -185.22 99.223 C-183.893 96.805 -182.481 95.308 -180.473 93.426 C-180.12 93.094 -180.12 93.094 -178.338 91.416 C-177.587 90.722 -176.836 90.028 -176.062 89.312 C-175.294 88.596 -174.526 87.88 -173.734 87.143 C-168.005 81.841 -162.137 76.826 -156 72 C-155.243 71.375 -154.487 70.75 -153.707 70.105 C-148.569 65.88 -143.241 61.965 -137.812 58.125 C-137.167 57.668 -136.521 57.21 -135.855 56.739 C-133.58 55.144 -131.291 53.572 -129 52 C-127.926 51.25 -126.853 50.5 -125.746 49.728 C-116.165 43.118 -106.192 37.623 -95.812 32.375 C-94.997 31.96 -94.181 31.545 -93.341 31.117 C-81.461 25.082 -69.634 19.299 -57 15 C-56.484 14.821 -56.484 14.821 -53.87 13.918 C-13.245 0 -13.245 0 0 0 Z"/>
+          <path transform="translate(348,79)" fill="url(#rose)" filter="url(#roseGlow)" d="M0 0 C0.33 0 0.66 0 1 0 C3.282 35.189 5.461 70.384 7.543 105.586 C7.652 107.427 7.761 109.267 7.87 111.108 C8.816 127.102 9.759 143.096 10.7 159.09 C11.258 168.566 11.817 178.042 12.378 187.518 C12.693 192.827 13.005 198.135 13.316 203.444 C13.508 206.716 13.702 209.988 13.896 213.259 C13.985 214.765 14.073 216.27 14.161 217.776 C14.593 225.209 15.081 232.608 16 240 C16.629 239.432 17.258 238.863 17.906 238.277 C21.894 234.68 25.883 231.086 29.938 227.562 C33.112 224.802 36.215 221.972 39.312 219.125 C42.871 215.874 46.485 212.76 50.25 209.75 C56.3 204.872 61.903 199.557 67.555 194.23 C70.678 191.29 73.863 188.436 77.113 185.637 C79.437 183.621 81.717 181.562 84 179.5 C85.667 178 87.333 176.5 89 175 C89.75 174.321 90.5 173.641 91.273 172.941 C91.967 172.321 92.66 171.701 93.375 171.062 C93.981 170.517 94.587 169.972 95.211 169.41 C97 168 97 168 99.102 167.059 C101.504 165.719 101.802 164.436 103 162 C105.102 160.105 105.102 160.105 107.625 158.188 C112.237 154.615 116.652 150.887 121 147 C121 151.349 118.304 153.223 115.438 156.188 C114.325 157.364 113.213 158.541 112.102 159.719 C111.563 160.286 111.025 160.853 110.47 161.438 C108.704 163.315 106.998 165.238 105.312 167.188 C102.743 170.157 100.132 173.085 97.5 176 C94.229 179.624 90.998 183.279 87.793 186.961 C85.822 189.203 83.818 191.414 81.812 193.625 C78.235 197.584 74.762 201.618 71.312 205.688 C66.425 211.443 61.332 216.968 56.148 222.457 C51.939 226.937 47.929 231.544 43.997 236.269 C39.191 242.023 34.109 247.515 29 253 C34.163 253.808 39.265 254.272 44.481 254.562 C45.309 254.611 46.137 254.659 46.99 254.709 C49.752 254.87 52.514 255.027 55.276 255.183 C57.263 255.298 59.25 255.413 61.237 255.529 C65.513 255.777 69.789 256.022 74.065 256.267 C80.853 256.655 87.641 257.048 94.429 257.441 C107.645 258.206 120.861 258.966 134.077 259.726 C150.826 260.69 167.575 261.655 184.324 262.624 C189.952 262.95 195.58 263.274 201.209 263.597 C246.858 266.211 246.858 266.211 269 268 C268.67 268.66 268.34 269.32 268 270 C252.334 270.945 236.667 271.882 221 272.812 C219.833 272.882 218.667 272.951 217.465 273.022 C187.686 274.789 157.91 276.479 128.107 277.788 C104.798 278.813 81.515 280.156 58.229 281.598 C56.132 281.728 54.035 281.857 51.938 281.987 C49.379 282.145 46.82 282.305 44.262 282.467 C43.125 282.537 41.987 282.608 40.816 282.68 C40.324 282.711 40.324 282.711 37.834 282.868 C34.886 283.005 31.952 283.022 29 283 C33.557 289.456 38.726 295.135 44.109 300.895 C46.906 303.886 49.613 306.946 52.293 310.043 C54.336 312.386 56.417 314.693 58.5 317 C61.764 320.617 64.988 324.264 68.188 327.938 C70.272 330.31 72.384 332.656 74.5 335 C77.764 338.617 80.988 342.264 84.188 345.938 C86.272 348.31 88.384 350.656 90.5 353 C93.767 356.62 96.995 360.27 100.195 363.949 C102.23 366.261 104.302 368.535 106.375 370.812 C111.888 376.921 117.43 383.145 122 390 C117.914 388.356 115.065 385.432 111.938 382.438 C107.964 378.695 103.966 375.085 99.688 371.688 C94.145 367.245 89.047 362.394 83.901 357.506 C80.228 354.035 76.525 350.705 72.562 347.562 C66.868 343.032 61.672 338.027 56.407 333.013 C51.631 328.483 46.75 324.149 41.681 319.951 C37.216 316.237 32.955 312.328 28.751 308.321 C25.726 305.471 22.587 302.859 19.296 300.317 C18.893 300.006 18.893 300.006 16.854 298.429 C16.242 297.957 15.63 297.486 15 297 C14.959 298.266 14.918 299.532 14.876 300.837 C14.123 322.288 12.784 343.706 11.508 365.131 C11.176 370.716 10.847 376.301 10.517 381.886 C9.964 391.244 9.409 400.601 8.853 409.958 C8.211 420.748 7.573 431.538 6.935 442.328 C6.319 452.766 5.701 463.204 5.082 473.642 C4.82 478.061 4.559 482.481 4.298 486.901 C3.99 492.101 3.681 497.301 3.372 502.501 C3.259 504.4 3.146 506.299 3.034 508.199 C2.467 517.81 1.875 527.411 1 537 C0.67 537 0.34 537 0 537 C-3.392 482.771 -6.713 428.539 -9.967 374.302 C-10.284 369.009 -10.603 363.717 -10.923 358.425 C-11.316 351.913 -11.707 345.4 -12.096 338.888 C-12.296 335.53 -12.498 332.172 -12.701 328.814 C-12.924 325.137 -13.143 321.46 -13.361 317.783 C-13.394 317.249 -13.394 317.249 -13.559 314.545 C-13.903 308.684 -14.062 302.871 -14 297 C-19.4 301.183 -24.553 305.399 -29.312 310.301 C-33.251 314.267 -37.582 317.817 -41.871 321.395 C-48.632 327.039 -55.137 332.879 -61.535 338.932 C-66.078 343.205 -70.772 347.157 -75.645 351.051 C-78.395 353.327 -80.868 355.78 -83.352 358.34 C-87.373 362.389 -91.817 365.996 -96.164 369.688 C-104.293 376.603 -112.211 383.703 -120 391 C-120 385.474 -115.23 381.293 -111.562 377.438 C-110.192 376.134 -108.821 374.83 -107.449 373.527 C-102.976 369.177 -99.097 364.485 -95.188 359.625 C-93.372 357.447 -91.539 355.463 -89.5 353.5 C-86.735 350.83 -84.336 348.004 -81.938 345 C-77.546 339.539 -72.829 334.447 -68.024 329.349 C-64.483 325.591 -61.006 321.8 -57.637 317.887 C-55.621 315.563 -53.562 313.283 -51.5 311 C-48.241 307.389 -45.021 303.748 -41.828 300.078 C-38.929 296.783 -35.971 293.542 -33.016 290.297 C-31.23 288.262 -29.588 286.191 -28 284 C-33.171 283.01 -38.285 282.661 -43.53 282.367 C-44.474 282.312 -45.419 282.257 -46.392 282.199 C-49.524 282.016 -52.657 281.838 -55.789 281.66 C-58.007 281.532 -60.225 281.404 -62.442 281.275 C-67.118 281.005 -71.793 280.737 -76.469 280.471 C-82.321 280.138 -88.172 279.799 -94.023 279.459 C-117.095 278.12 -140.166 276.861 -163.256 275.856 C-183.658 274.965 -204.04 273.773 -224.424 272.545 C-229.26 272.254 -234.097 271.967 -238.934 271.68 C-248.289 271.123 -257.645 270.563 -267 270 C-267.33 269.34 -267.66 268.68 -268 268 C-239.211 265.978 -210.417 264.152 -181.605 262.508 C-176.447 262.212 -171.29 261.914 -166.132 261.616 C-150.931 260.738 -135.73 259.865 -120.529 258.993 C-108.591 258.308 -96.654 257.622 -84.716 256.931 C-78.615 256.579 -72.514 256.229 -66.412 255.881 C-62.64 255.665 -58.869 255.447 -55.097 255.229 C-53.353 255.128 -51.61 255.028 -49.866 254.93 C-47.484 254.795 -45.103 254.657 -42.721 254.518 C-42.036 254.48 -41.351 254.442 -40.645 254.403 C-36.379 254.149 -32.218 253.654 -28 253 C-28.407 252.573 -28.815 252.146 -29.234 251.706 C-42.637 237.618 -42.637 237.618 -47.5 231.5 C-51.267 226.762 -55.335 222.385 -59.5 218 C-64.454 212.784 -69.138 207.483 -73.621 201.852 C-77.79 196.855 -82.308 192.179 -86.77 187.445 C-89.71 184.322 -92.564 181.137 -95.363 177.887 C-97.379 175.563 -99.438 173.283 -101.5 171 C-104.775 167.37 -108.015 163.714 -111.227 160.027 C-114.46 156.33 -117.732 152.667 -121 149 C-120.67 148.34 -120.34 147.68 -120 147 C-119.299 147.641 -118.597 148.281 -117.875 148.941 C-112.966 153.416 -108.041 157.865 -103.027 162.223 C-100.665 164.294 -98.332 166.395 -96 168.5 C-93.019 171.19 -90.028 173.863 -87 176.5 C-83.105 179.893 -79.272 183.352 -75.438 186.812 C-73.306 188.726 -71.16 190.619 -69 192.5 C-65.105 195.893 -61.272 199.352 -57.438 202.812 C-55.306 204.726 -53.16 206.619 -51 208.5 C-47.105 211.893 -43.272 215.352 -39.438 218.812 C-36.674 221.293 -33.88 223.735 -31.078 226.172 C-27.783 229.071 -24.542 232.029 -21.297 234.984 C-19.26 236.771 -17.176 238.39 -15 240 C-13.016 217.475 -11.736 194.909 -10.407 172.338 C-10.081 166.816 -9.752 161.293 -9.423 155.77 C-8.803 145.337 -8.185 134.903 -7.568 124.469 C-6.462 105.771 -5.352 87.074 -4.241 68.376 C-3.852 61.831 -3.465 55.286 -3.078 48.741 C-2.837 44.665 -2.595 40.589 -2.353 36.513 C-2.242 34.637 -2.131 32.761 -2.021 30.885 C-1.414 20.584 -0.769 10.29 0 0 Z"/>
+        </g>
+        <g id="cardinals"></g>
+        <g id="mosqueMarkers"></g>
+        <g id="kaabaMarker"></g>
+      </g>
+
+      <!-- merkez göbek -->
+      <circle cx="200" cy="200" r="3.6" fill="var(--t-zemin)" stroke="var(--t-igne)" stroke-width="1.2"/>
+
+      <g class="lubber">
+        <polygon points="200,16 191,33 209,33" fill="var(--t-igne)"/>
+        <line x1="200" y1="33" x2="200" y2="56" stroke="var(--t-igne)" stroke-width="1.2" stroke-opacity=".45"/>
+      </g>
+
+      <!-- Eğim (seviye) göstergesi: telefon eğildikçe merkezden kayar, yatayda
+           ortalanır. #dial'ın DIŞINDA — yön (yaw) dönüşünden etkilenmez,
+           sadece fiziksel eğimi (pitch/roll) yansıtır. -->
+      <circle id="tiltDot" cx="200" cy="200" r="6" fill="var(--t-igne-acik)" fill-opacity=".9" stroke="var(--t-zemin)" stroke-width="1.3"/>
+    </svg>
+  </div>
+
+  <div class="readout">
+    <div class="qibla-big"><span id="qiblaDeg">—</span><span class="deg">°</span></div>
+    <div class="qibla-label">Kıble Açısı</div>
+    <div class="status" id="status">Konum alınıyor…</div>
+    <div class="meta">
+      <div><span class="k">Pusula</span><span class="v" id="headingVal">—</span></div>
+      <div><span class="k">Mekke</span><span class="v" id="distVal">—</span></div>
+    </div>
+    <div class="actions">
+      <button id="btnCompass">Pusulayı Başlat</button>
+      <button id="btnMosques" class="btn-outline" hidden>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 2.4c1.9 1.6 3 2.9 3 4.3 0 1.2-1.1 2-3 2s-3-.8-3-2c0-1.4 1.1-2.7 3-4.3Z" fill="currentColor"/>
+          <path d="M5 10.2c1.4 0 2.4 1 2.4 2.6V20H2.6v-7.2C2.6 11.2 3.6 10.2 5 10.2Zm14 0c1.4 0 2.4 1 2.4 2.6V20h-4.8v-7.2c0-1.6 1-2.6 2.4-2.6Z" fill="currentColor"/>
+          <path d="M8 20v-6.2c0-2.3 1.8-3.9 4-3.9s4 1.6 4 3.9V20H8Z" fill="currentColor"/>
+          <rect x="11.1" y="14.6" width="1.8" height="5.4" rx=".9" fill="var(--t-zemin)"/>
+        </svg>
+        Yakındaki Camiler
+      </button>
+    </div>
+  </div>
+
+  <a class="site" href="https://elifaplatform.com" target="_blank" rel="noopener">elifaplatform.com</a>
+</div>
+
+
+<!-- Tema (renk) butonu -->
+<button id="btnTheme" type="button" aria-label="Renkler ve Temalar">
+  <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="var(--t-igne)" stroke-width="1.4"/><circle cx="9" cy="9" r="1.6" fill="var(--t-igne)"/><circle cx="15" cy="9" r="1.6" fill="var(--t-igne)"/><circle cx="9" cy="15" r="1.6" fill="var(--t-igne)"/><circle cx="15" cy="15" r="1.6" fill="var(--t-igne)"/></svg>
+</button>
+
+<!-- Kalibrasyon rehberi -->
+<div id="calib">
+  <div class="c-title">Pusulayı Kalibre Edin</div>
+  <div class="c-sub">Pusula doğruluğu düşük. Telefonu havada birkaç kez <b>8 (sonsuzluk) çizer gibi</b> hareket ettirin.</div>
+  <svg class="fig" viewBox="0 0 200 130">
+    <path d="M40 65 C40 30 90 30 100 65 C110 100 160 100 160 65 C160 30 110 30 100 65 C90 100 40 100 40 65 Z" fill="none" stroke="var(--cizgi)" stroke-width="2" stroke-dasharray="4 5"/>
+    <g class="phone8">
+      <rect x="-9" y="-16" width="18" height="32" rx="4" fill="var(--parlamento)"/>
+      <rect x="-6.5" y="-12.5" width="13" height="22" rx="1.5" fill="#fff" opacity=".9"/>
+      <circle cx="0" cy="13" r="1.6" fill="#fff"/>
+    </g>
+  </svg>
+  <div class="c-note">Doğruluk düzelince bu ekran otomatik kapanır.</div>
+</div>
+
+<!-- Renkler & Temalar paneli -->
+<div id="themeScrim"></div>
+<div id="themeSheet" role="dialog" aria-label="Renkler ve Temalar">
+  <div class="ts-grab"></div>
+  <div class="ts-head">
+    <div class="ts-title-wrap">
+      <div class="ts-title-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="#fff" stroke-width="1.3"/><circle cx="9" cy="9" r="1.5" fill="#fff"/><circle cx="15" cy="9" r="1.5" fill="#fff"/><circle cx="9" cy="15" r="1.5" fill="#fff"/><circle cx="15" cy="15" r="1.5" fill="#fff"/></svg></div>
+      <div class="ts-title">Renkler &amp; Temalar</div>
+    </div>
+    <button class="ts-close" id="tsClose" aria-label="Kapat"><svg viewBox="0 0 24 24" fill="none"><line x1="6" y1="6" x2="18" y2="18" stroke="#46546f" stroke-width="2.2" stroke-linecap="round"/><line x1="18" y1="6" x2="6" y2="18" stroke="#46546f" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+  </div>
+  <div class="ts-sub">Beğendiğin temaya dokun — anında uygulanır</div>
+
+  <div class="ts-section">Temalar</div>
+  <div class="ts-themes" id="tsThemes"></div>
+
+  <div class="ts-hint">İlk tema markanın özgün lacivert–beyaz kimliğidir. Seçimin otomatik kaydedilir.</div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const KAABA={lat:21.4225,lng:39.8262};
+  const D2R=Math.PI/180,R2D=180/Math.PI,$=id=>document.getElementById(id);
+  let state={lat:null,lng:null,qibla:null,heading:0,targetHeading:0,headingVel:0,pitch:0,roll:0,liveCompass:false,dragging:false,gotReading:false,_wasAligned:false,_lastBuzz:0,mosques:[]};
+  // UYARLANIR FİLTRE — hem titremeyi yok eder hem sensörü hızlı yakalar:
+  //  • Telefon sabitken küçük sensör gürültüsü 'ölü bölge' ile tamamen yok sayılır → iğne taş gibi durur.
+  //  • Gerçekten döndürünce fark büyür, filtre hızlanır → anında yakalar.
+  //  • Açı 0/360 sarmasından etkilenmez (en kısa yön farkı üzerinden çalışır).
+  // TEK SÜZME SAHİBİ ARTIK NATIVE TARAF. Buradaki döngü yalnızca native'den gelen
+  // (zaten temiz) hedefe pürüzsüzce KAYAR ve hedefe oturunca KENDİNİ DURDURUR (pil).
+  // Eskiden burada ikinci bir EMA daha vardı; native ile yarışıp titreme yapıyordu.
+  // ============================================================
+  //  YAY-SÖNÜM FİZİĞİ (spring-damper) — "elimde ağır, kaliteli bir pusula
+  //  tutuyormuşum" hissi için. Basit üstel yumuşatma (eski TAU yöntemi)
+  //  hep aynı 'sürünme' karakterini verir; gerçek bir iğnenin KÜTLESİ
+  //  varmış gibi ivmelenip yavaşlayarak durması için ikinci dereceden
+  //  bir fizik sistemi (Hooke yayı + sönüm) kullanıyoruz:
+  //    açısal_ivme = SPRING_K * (hedef-mevcut) - SPRING_D * açısal_hız
+  //  Hafifçe az-sönümlü (ζ≈0.85) seçildi: needle hedefe varırken ÇOK
+  //  hafif bir "yerleşme" hissi olur — robotik değil, gerçek bir aletin
+  //  ataletini taklit eder; aşırı sallanma (overshoot) olmayacak kadar sönümlü.
+  // ============================================================
+  const SPRING_K=58;        // yay sertliği — büyüdükçe tepki hızlanır
+  const SPRING_D=12.95;     // sönüm — küçüldükçe daha 'salınımlı/ağır' hisseder
+  const POS_SETTLE=0.12;    // derece — bu kadar yakınsa ve...
+  const ANGVEL_SETTLE=0.5;  // ...açısal hız bu kadar düşükse: tam oturdu say, rAF'i bırak
+  const MAX_TILT_DEG=22;    // eğim göstergesi noktasının tam kenara değdiği eğim açısı
+  let lastT=null, looping=false;
+  // Hizalama histerezisi: ≤ENTER'da "hizalı" olur, ≥EXIT'e kadar hizalı kalır.
+  // Tek eşik olsaydı iğne sınırda titrerken haptik tekrar tekrar tetiklenip
+  // telefonu sürekli titretirdi. EXIT>ENTER bunu kökten çözer.
+  const ALIGN_ENTER=4;   // derece
+  const ALIGN_EXIT=7;    // derece
+  const HAPTIC_COOLDOWN=2500; // ms — iki titreşim arası en az süre
+
+  function pt(cx,cy,r,b){const a=b*D2R;return [cx+r*Math.sin(a),cy-r*Math.cos(a)];}
+  function wrap360(a){return ((a%360)+360)%360;}
+  function angDelta(from,to){let d=wrap360(to-from);if(d>180)d-=360;return d;} // en kısa yön farkı
+  function qiblaBearing(lat,lng){const f1=lat*D2R,f2=KAABA.lat*D2R,dl=(KAABA.lng-lng)*D2R;
+    return (Math.atan2(Math.sin(dl),Math.cos(f1)*Math.tan(f2)-Math.sin(f1)*Math.cos(dl))*R2D+360)%360;}
+  function distanceKm(lat,lng){const f1=lat*D2R,f2=KAABA.lat*D2R,df=(KAABA.lat-lat)*D2R,dl=(KAABA.lng-lng)*D2R;
+    const a=Math.sin(df/2)**2+Math.cos(f1)*Math.cos(f2)*Math.sin(dl/2)**2;return 6371*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));}
+  const fmt=n=>n.toLocaleString('tr-TR');
+
+  // ============================================================
+  //  YAKINDAKİ CAMİLER
+  //  PUBLIC-SAFE: Google Places API anahtarı bu dosyada tutulmaz.
+  //  Netlify Environment Variable: GOOGLE_PLACES_API_KEY
+  //  Tarayıcı bu anahtarı görmez; /api/nearby-mosques proxy fonksiyonu kullanılır.
+  // ============================================================
+  const PLACES_PROXY_URL = '/api/nearby-mosques';
+  const MOSQUE_RADIUS_M = 5000;   // kaç metre çevrede arasın (5 km)
+  const MOSQUE_MAX = 3;           // en yakın 3 camiyi göster (mesafeye göre sıralı)
+  const MOSQUE_PIN_R = 150;       // pin'lerin kadran üzerindeki yarıçapı
+  const MOSQUE_CACHE_MIN = 30;    // önbellek ömrü (dk) — aynı yerde tekrar API'ye gitme
+
+  // İki nokta arası gerçek yön (bearing) ve mesafe (metre) — Haversine
+  function bearingTo(la1,lo1,la2,lo2){const f1=la1*D2R,f2=la2*D2R,dl=(lo2-lo1)*D2R;
+    const y=Math.sin(dl)*Math.cos(f2),x=Math.cos(f1)*Math.sin(f2)-Math.sin(f1)*Math.cos(f2)*Math.cos(dl);
+    return (Math.atan2(y,x)*R2D+360)%360;}
+  function distanceM(la1,lo1,la2,lo2){const f1=la1*D2R,f2=la2*D2R,df=(la2-la1)*D2R,dl=(lo2-lo1)*D2R;
+    const a=Math.sin(df/2)**2+Math.cos(f1)*Math.cos(f2)*Math.sin(dl/2)**2;return 6371000*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));}
+  const fmtDist=m=> m<1000 ? Math.round(m)+' m' : (m/1000).toFixed(1).replace('.',',')+' km';
+
+  // Google Maps yol tarifi (navigasyon) — native köprü varsa onunla, yoksa web
+  function navigateTo(lat,lng,name){
+    if(window.ElifaNative && typeof window.ElifaNative.navigateTo==='function'){
+      try{window.ElifaNative.navigateTo(lat,lng,name||'Cami');return;}catch(e){}
+    }
+    window.open('https://www.google.com/maps/dir/?api=1&destination='+lat+','+lng+'&travelmode=walking','_blank');
+  }
+
+  function mosqueCacheKey(lat,lng){return 'elifa_mosques_'+lat.toFixed(3)+'_'+lng.toFixed(3);}
+  function readMosqueCache(lat,lng){
+    try{const raw=localStorage.getItem(mosqueCacheKey(lat,lng));if(!raw)return null;
+      const o=JSON.parse(raw);if(Date.now()-o.t>MOSQUE_CACHE_MIN*60000)return null;return o.list;}catch(e){return null;}
+  }
+  function writeMosqueCache(lat,lng,list){
+    try{localStorage.setItem(mosqueCacheKey(lat,lng),JSON.stringify({t:Date.now(),list}));}catch(e){}
+  }
+
+  // API cevabını işleyip pinleri kurar (native köprü ve web fetch ortak kullanır)
+  function handleMosquesData(data){
+    const st=$('status');
+    const list=(data.places||[]).map(p=>({
+      name:(p.displayName&&p.displayName.text)||'Cami',
+      lat:p.location.latitude, lng:p.location.longitude,
+      dist:distanceM(state.lat,state.lng,p.location.latitude,p.location.longitude),
+      brg:bearingTo(state.lat,state.lng,p.location.latitude,p.location.longitude)
+    })).sort((a,b)=>a.dist-b.dist).slice(0,MOSQUE_MAX);
+    state.mosques=list; writeMosqueCache(state.lat,state.lng,list);
+    buildMosqueMarkers(); render();
+    st.textContent = list.length ? (list.length+' cami bulundu. Bir camiye dokunarak yol tarifi alın.')
+                                 : 'Yakında cami bulunamadı.';
+    st.className = list.length ? 'status ok' : 'status warn';
+  }
+
+  async function fetchNearbyMosques(){
+    if(state.lat===null){return;}
+    const st=$('status');
+    // 1) önbellek
+    const cached=readMosqueCache(state.lat,state.lng);
+    if(cached){state.mosques=cached;buildMosqueMarkers();render();
+      st.textContent=cached.length+' cami bulundu (önbellek). Bir camiye dokunarak yol tarifi alın.';st.className='status ok';return;}
+    st.textContent='Yakındaki camiler aranıyor…';st.className='status';
+    // 2) Public-safe web yolu: API anahtarı Netlify function içinde kalır.
+    try{
+      const res=await fetch(PLACES_PROXY_URL,{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+          lat:state.lat,
+          lng:state.lng,
+          radius:MOSQUE_RADIUS_M,
+          max:MOSQUE_MAX
+        })
+      });
+      if(!res.ok){
+        const errBody = await res.json().catch(()=>({}));
+        throw new Error(errBody.error || ('HTTP '+res.status));
+      }
+      handleMosquesData(await res.json());
+    }catch(err){
+      st.textContent='Cami araması başarısız: '+(err&&err.message?err.message:'bilinmeyen')+'.';st.className='status warn';
+    }
+  }
+
+  // Kadran üzerine cami pin'lerini çizer (Kâbe ile aynı dönüş grubunda)
+  let mosqueCounters=[];
+  function buildMosqueMarkers(){
+    const g=$('mosqueMarkers'); mosqueCounters=[];
+    if(!state.mosques||!state.mosques.length){g.innerHTML='';return;}
+    g.innerHTML = state.mosques.map((m,i)=>{
+      const [x,y]=pt(200,200,MOSQUE_PIN_R,m.brg);
+      return `<g class="mq" data-i="${i}" transform="translate(${x.toFixed(2)},${y.toFixed(2)})" style="cursor:pointer">
+        <g class="mqCounter">
+          <circle r="14" fill="var(--t-zemin)" stroke="var(--t-igne)" stroke-width="1.1"/>
+          <g transform="translate(0,1) scale(.62)">
+            <rect x="-8.2" y="-4" width="1.7" height="12" fill="var(--t-igne)"/>
+            <rect x="6.5" y="-4" width="1.7" height="12" fill="var(--t-igne)"/>
+            <path d="M-8.2 -4 L-7.35 -6.4 L-6.5 -4 Z" fill="var(--t-igne)"/>
+            <path d="M6.5 -4 L7.35 -6.4 L8.2 -4 Z" fill="var(--t-igne)"/>
+            <path d="M-6 3 C-6 -2 6 -2 6 3 Z" fill="var(--t-igne)"/>
+            <line x1="0" y1="-3.4" x2="0" y2="-6" stroke="var(--t-igne)" stroke-width="1"/>
+            <circle cx="0" cy="-6.6" r=".85" fill="var(--t-igne)"/>
+            <rect x="-6" y="3" width="12" height="5.4" fill="var(--t-igne)"/>
+            <path d="M-1.5 8.4 L-1.5 5.2 A1.5 1.5 0 0 1 1.5 5.2 L1.5 8.4 Z" fill="var(--t-zemin)"/>
+          </g>
+          <text y="27" text-anchor="middle" font-family="'Lora',serif" font-size="8" fill="var(--t-igne)">${fmtDist(m.dist)}</text>
+        </g>
+      </g>`;
+    }).join('');
+    // dokunma → yol tarifi
+    Array.from(g.querySelectorAll('.mq')).forEach(el=>{
+      const i=+el.getAttribute('data-i');
+      el.addEventListener('click',()=>{const m=state.mosques[i];if(m)navigateTo(m.lat,m.lng,m.name);});
+    });
+    mosqueCounters=Array.from(g.querySelectorAll('.mqCounter'));
+  }
+  // pin etiketlerini dik tutmak için Kâbe ile aynı karşı-dönüş
+  function updateMosqueRotation(){
+    if(!mosqueCounters.length)return;const r=`rotate(${state.heading.toFixed(1)})`;
+    for(const c of mosqueCounters)c.setAttribute('transform',r);
+  }
+
+
+
+
+
+  function buildTicks(){let s='';for(let d=0;d<360;d+=5){const m=(d%30===0),r1=171,r2=m?159:165;
+    const [x1,y1]=pt(200,200,r1,d),[x2,y2]=pt(200,200,r2,d);
+    s+=`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${m?'var(--t-halka)':'var(--t-yazi-ikincil)'}" stroke-opacity="${m?'.55':'.45'}" stroke-width="${m?1.4:1}"/>`;}
+    $('ticks').innerHTML=s;}
+  function buildCardinals(){const items=[['K',0,'var(--t-igne)'],['D',90,'var(--t-yazi-ikincil)'],['G',180,'var(--t-yazi-ikincil)'],['B',270,'var(--t-yazi-ikincil)']];
+    $('cardinals').innerHTML=items.map(([t,b,c])=>{const [x,y]=pt(200,200,146,b),big=(t==='K');
+      return `<g><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${big?15:12}" fill="var(--t-zemin)" fill-opacity=".8"/><text x="${x.toFixed(1)}" y="${(y+(big?7:6)).toFixed(1)}" text-anchor="middle" font-family="Lora,serif" font-size="${big?26:19}" font-weight="${big?600:500}" fill="${c}" letter-spacing="1">${t}</text></g>`;}).join('');}
+
+  let kaabaCounterEl=null, kaabaBuiltFor=null;
+  function buildKaabaMarker(){
+    // Kâbe işaretini SADECE konum/kıble değiştiğinde bir kez kurar (DOM titremesini önler).
+    const g=$('kaabaMarker');
+    if(state.qibla===null){g.innerHTML='';kaabaCounterEl=null;kaabaBuiltFor=null;return;}
+    if(kaabaBuiltFor===state.qibla) return; // zaten kurulu, yeniden inşa etme
+    const [x,y]=pt(200,200,171,state.qibla);
+    g.innerHTML=`<g transform="translate(${x.toFixed(2)},${y.toFixed(2)})">
+      <line x1="0" y1="0" x2="${(200-x).toFixed(2)}" y2="${(200-y).toFixed(2)}" stroke="var(--parlamento)" stroke-width="1.4" stroke-opacity=".45" stroke-dasharray="2 4"/>
+      <g id="kaabaCounter">
+        <circle r="17" fill="var(--t-zemin)" stroke="var(--t-kabe)" stroke-width="1.2"/>
+        <g transform="translate(0,1)">
+          <rect x="-9" y="-9.5" width="18" height="18" rx="1.2" fill="var(--t-kabe)" stroke="var(--t-kabe)" stroke-width="1"/>
+          <rect x="-9" y="-4.2" width="18" height="3" fill="var(--t-zemin)" opacity=".92"/>
+          <rect x="-2.4" y="1.4" width="4.8" height="7.1" fill="var(--t-zemin)" opacity=".9"/>
+        </g>
+        <text y="32" text-anchor="middle" font-family="system-ui,sans-serif" font-size="8.5" letter-spacing="2" fill="var(--t-kabe)">KÂBE</text>
+      </g>
+    </g>`;
+    kaabaCounterEl=document.getElementById('kaabaCounter');
+    kaabaBuiltFor=state.qibla;
+  }
+  function updateKaabaRotation(){
+    if(kaabaCounterEl) kaabaCounterEl.setAttribute('transform',`rotate(${state.heading.toFixed(1)})`);
+  }
+
+  // Eğim noktası: pitch/roll'u -1..1'e sıkıştırıp merkezden bir yarıçap kadar kaydırır.
+  // İşaretler basit/sezgisel seçildi; testte 'ters' hissedilirse nx/ny'nin önündeki
+  // eksi işaretleri çevrilebilir (tek satırlık değişiklik, mantığı bozmaz).
+  const TILT_DOT_RADIUS_PX=26;
+  const TILT_LEVEL_THRESHOLD=0.18; // bu yarıçapın içindeyse 'düz' say
+  function updateTiltDot(){
+    const el=$('tiltDot'); if(!el) return;
+    const nx=Math.max(-1,Math.min(1, state.roll/MAX_TILT_DEG));
+    const ny=Math.max(-1,Math.min(1, state.pitch/MAX_TILT_DEG));
+    const x=200+nx*TILT_DOT_RADIUS_PX, y=200+ny*TILT_DOT_RADIUS_PX;
+    el.setAttribute('cx',x.toFixed(1)); el.setAttribute('cy',y.toFixed(1));
+    el.classList.toggle('level', Math.hypot(nx,ny)<=TILT_LEVEL_THRESHOLD);
+  }
+
+  function render(){
+    // Her karede SADECE transform yazılır (ucuz, GPU'da); DOM yeniden kurulmaz.
+    $('dial').style.transform=`rotate(${(-state.heading).toFixed(2)}deg)`;
+    buildKaabaMarker();
+    updateKaabaRotation();
+    updateMosqueRotation();
+    $('headingVal').textContent=Math.round(wrap360(state.heading))+'°';
+    if(state.qibla!==null){$('qiblaDeg').textContent=Math.round(state.qibla);
+      $('distVal').textContent=fmt(Math.round(distanceKm(state.lat,state.lng)))+' km';}
+    if(state.qibla!==null){let d=Math.abs(angDelta(state.heading,state.qibla));
+      // HİSTEREZİS: hizasızken ≤ENTER ile gir, hizalıyken ≥EXIT'e kadar çıkma.
+      const al = state._wasAligned ? (d<=ALIGN_EXIT) : (d<=ALIGN_ENTER);
+      document.body.classList.toggle('is-aligned',al);const st=$('status');
+      if(al!==state._wasAligned){state._wasAligned=al;
+        // Haptik SADECE 'hizasız→hizalı' geçişinde ve cooldown dolduysa (sürekli titremeyi önler)
+        if(al){const now=Date.now();
+          if(now-state._lastBuzz>HAPTIC_COOLDOWN){
+            if(window.ElifaNative && typeof window.ElifaNative.qiblaAligned==='function'){
+              state._lastBuzz=now;
+              try{window.ElifaNative.qiblaAligned();}catch(e){}
+            }else if(navigator.vibrate){ // PWA/TWA: Vibration API (Chrome Android destekler)
+              state._lastBuzz=now;
+              try{navigator.vibrate(60);}catch(e){}
+            } } } }
+      if(al){st.textContent='Kâbe yönündesiniz — yüzünüzü bu tarafa dönün.';st.className='status ok';}
+      else if(state.liveCompass){st.textContent='Telefonu çevirerek Kâbe işaretini tepedeki oka getirin.';st.className='status';}}
+  }
+
+  function setLocation(lat,lng){state.lat=lat;state.lng=lng;state.qibla=qiblaBearing(lat,lng);
+    const btnM=$('btnMosques');if(btnM)btnM.hidden=false; // konum hazır → cami butonu görünür
+    const st=$('status');if(!state.liveCompass){st.textContent='Kıble hazır. Pusulayı başlatmak için dokunun.';st.className='status';}render();}
+
+  function locate(){const st=$('status');
+    if(!navigator.geolocation){st.textContent='Cihaz konum servisini desteklemiyor.';st.className='status warn';return;}
+    st.textContent='Konum alınıyor…';st.className='status';
+    navigator.geolocation.getCurrentPosition(
+      p=>setLocation(p.coords.latitude,p.coords.longitude),
+      ()=>{st.textContent='Konuma erişilemedi. Konum iznini açıp tekrar deneyin.';st.className='status warn';},
+      {enableHighAccuracy:true,timeout:10000,maximumAge:60000});}
+
+  // ============================================================
+  //  NATIVE KÖPRÜ — Android tarafından çağrılır (tasarım değişmez)
+  //  Açı, donanımsal Rotation Vector sensöründen + sin/cos EMA ile
+  //  native tarafta süzülerek gelir; burada sadece gösterilir.
+  // ============================================================
+  window.ElifaCompass = {
+    setHeading: function(deg, pitch, roll){
+      if(typeof deg!=='number'||isNaN(deg))return;
+      state.targetHeading=((deg%360)+360)%360;
+      if(typeof pitch==='number'&&!isNaN(pitch))state.pitch=pitch;
+      if(typeof roll==='number'&&!isNaN(roll))state.roll=roll;
+      updateTiltDot(); // eğim, yön döngüsünden BAĞIMSIZ her köprü çağrısında güncellenir
+      if(!state.liveCompass)state.liveCompass=true;
+      if(!state.gotReading){state.gotReading=true;state.heading=state.targetHeading;
+        var b=$('btnCompass'); if(b)b.hidden=true;
+        if(state.qibla===null){var st=$('status');st.textContent='Pusula etkin — konum bekleniyor.';st.className='status';}
+        render();
+      }
+      startLoop(); // idle'da uyuyan döngüyü uyandır
+    },
+    setLocation: function(lat,lng){
+      if(typeof lat!=='number'||typeof lng!=='number'||isNaN(lat)||isNaN(lng))return;
+      setLocation(lat,lng);
+    },
+    setStatus: function(msg, kind){
+      var st=$('status'); if(!st)return;
+      st.textContent=msg||''; st.className='status'+(kind==='warn'?' warn':(kind==='ok'?' ok':''));
+    },
+    // native modda gereksiz "Pusulayı Başlat" butonunu ve sürükleme yedeğini gizle/kapat
+    nativeMode: function(){
+      var b=$('btnCompass'); if(b)b.hidden=true;
+      state.liveCompass=true;
+    },
+    // Android sensör doğruluğunu bildirir: 0=güvenilmez,1=düşük,2=orta,3=yüksek
+    setAccuracy: function(level){ setCalibration(level); },
+    // Android manyetik girişim bildirir (true=çevrede metal/mıknatıs)
+    setInterference: function(on){ setInterference(!!on); },
+    // Native cami araması sonucu (base64 UTF-8 JSON)
+    mosquesResult: function(b64){
+      try{
+        var bin=atob(b64), bytes=new Uint8Array(bin.length);
+        for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+        handleMosquesData(JSON.parse(new TextDecoder('utf-8').decode(bytes)));
+      }catch(e){ ElifaCompass.mosquesError('parse'); }
+    },
+    mosquesError: function(code){
+      var st=$('status'); if(!st)return;
+      var msg = code==='HTTP 403' ? 'Cami araması reddedildi (403): key kısıtlaması paket/SHA-1 ile eşleşmiyor olabilir.'
+              : code==='AG' ? 'Cami araması: internet bağlantısı yok gibi görünüyor.'
+              : 'Cami araması başarısız ('+code+').';
+      st.textContent=msg; st.className='status warn';
+    }
+  };
+
+  // ===== Kalibrasyon & manyetik girişim =====
+  let calibLow=false, interference=false;
+  function refreshCalib(){
+    const el=$('calib'); if(!el) return;
+    const show = calibLow || interference;
+    el.classList.toggle('show', show);
+    const sub=el.querySelector('.c-sub');
+    if(sub){
+      sub.innerHTML = interference && !calibLow
+        ? 'Çevrede güçlü <b>metal veya mıknatıs</b> olabilir. Telefonu bunlardan uzaklaştırın; gerekiyorsa <b>8 çizer gibi</b> hareket ettirin.'
+        : 'Pusula doğruluğu düşük. Telefonu havada birkaç kez <b>8 (sonsuzluk) çizer gibi</b> hareket ettirin.';
+    }
+  }
+  function setCalibration(level){ calibLow = (typeof level==='number' && level<2); refreshCalib(); }
+  function setInterference(on){ interference=on; refreshCalib(); }
+
+  // Native (Android WebView) modda tek yön kaynağı ElifaNative köprüsüdür;
+  // web sensör dinleyicileri hiç devreye girmez (çifte kaynak çatışması yok).
+  const NATIVE = !!window.ElifaNative;
+  let gotAbsolute=false; // absolute event akmaya başladıysa relative olanları yok say
+  function onOrientAbs(e){gotAbsolute=true;onOrient(e,true);}
+  function onOrient(e,isAbs){if(NATIVE)return;let h=null;
+    if(typeof e.webkitCompassHeading==='number')h=e.webkitCompassHeading; // iOS: gerçek pusula
+    else if((isAbs===true||e.absolute===true)&&typeof e.alpha==='number')h=(360-e.alpha)%360; // yalnız MUTLAK alpha
+    else return; // relative alpha kuzeyi göstermez → asla kullanma (yanlış yön hatasının kökü buydu)
+    if(gotAbsolute&&isAbs!==true&&typeof e.webkitCompassHeading!=='number')return;
+    if(h===null||isNaN(h))return;
+    state.targetHeading=h;
+    if(!state.gotReading){
+      state.gotReading=true;state.heading=h; // ilk okumada ani sıçrama olmasın diye doğrudan eşitle
+      $('btnCompass').hidden=true;
+      const st=$('status');if(state.qibla===null){st.textContent='Pusula etkin — konum bekleniyor.';st.className='status';}
+      render();
+    }
+    startLoop();}
+  function attach(){if(NATIVE)return;state.liveCompass=true;
+    window.addEventListener('deviceorientationabsolute',onOrientAbs,true);
+    window.addEventListener('deviceorientation',onOrient,true);}
+  function startCompass(){const st=$('status');
+    if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+      DeviceOrientationEvent.requestPermission().then(r=>{
+        if(r==='granted'){attach();$('btnCompass').hidden=true;st.textContent=state.qibla!==null?'Pusula etkin — telefonu düz tutun.':'Pusula etkin.';st.className='status';}
+        else{st.textContent='Pusula izni verilmedi.';st.className='status warn';}
+      }).catch(()=>{st.textContent='Pusula başlatılamadı.';st.className='status warn';});
+    }else{attach();$('btnCompass').hidden=true;st.textContent=state.qibla!==null?'Pusula etkin — telefonu düz tutun.':'Pusula etkin.';st.className='status';}}
+
+  // sessiz yedek: sensör yokken kadranı sürükleyerek döndürme (masaüstü/önizleme)
+  function ang(ev){const r=$('wrap').getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+    const px=(ev.touches?ev.touches[0].clientX:ev.clientX)-cx,py=(ev.touches?ev.touches[0].clientY:ev.clientY)-cy;
+    return (Math.atan2(px,-py)*R2D+360)%360;}
+  let a0=0,h0=0;
+  function ds(ev){if(state.liveCompass)return;state.dragging=true;document.body.classList.add('dragging');a0=ang(ev);h0=state.heading;}
+  function dm(ev){if(!state.dragging)return;let h=h0-(ang(ev)-a0);state.heading=((h%360)+360)%360;render();ev.preventDefault();}
+  function de(){state.dragging=false;document.body.classList.remove('dragging');}
+
+  function startLoop(){
+    // Döngü uyuyorsa ve oynatacak fark varsa uyandır. Zaten dönüyorsa hiçbir şey yapma.
+    if(looping) return;
+    if(state.dragging) return;
+    looping=true; lastT=null;
+    requestAnimationFrame(smoothLoop);
+  }
+
+  function smoothLoop(ts){
+    // Yay-sönüm fiziği: her karede açısal İVME hesaplanır (yay kuvveti - sönüm),
+    // açısal HIZ entegre edilir, açı o hızla ilerler. Bu, basit "hedefe doğru
+    // yüzde X kay" yönteminden farklı olarak gerçek bir KÜTLE/ATALET hissi verir.
+    if(lastT===null) lastT=ts;
+    let dt=(ts-lastT)/1000; lastT=ts;
+    if(dt<=0){requestAnimationFrame(smoothLoop);return;}
+    dt=Math.min(dt,0.05); // arka plandan dönüşte ani sıçramayı engelle
+    if(state.dragging){ looping=false; return; }
+
+    const diff=angDelta(state.heading,state.targetHeading); // en kısa yön farkı (derece)
+    const angAccel = SPRING_K*diff - SPRING_D*state.headingVel;
+    state.headingVel += angAccel*dt;
+    state.heading = wrap360(state.heading + state.headingVel*dt);
+    render();
+
+    // OTURMA: konum hedefe çok yakın VE hız da düşükse tam dur (rAF bırak, pil).
+    // Sadece konuma bakmak yeterli değil — hız hâlâ yüksekken durursak, yayın
+    // ataletini taklit eden o ince 'yerleşme' hareketini yarıda keseriz.
+    if(Math.abs(diff)<POS_SETTLE && Math.abs(state.headingVel)<ANGVEL_SETTLE){
+      state.heading=state.targetHeading; state.headingVel=0; render();
+      looping=false; return;
+    }
+    requestAnimationFrame(smoothLoop);
+  }
+
+  function init(){
+    buildTicks();buildCardinals();render();
+    $('btnCompass').addEventListener('click',startCompass);
+    { const bm=$('btnMosques'); if(bm) bm.addEventListener('click',fetchNearbyMosques); }
+    const w=$('wrap');
+    w.addEventListener('mousedown',ds);window.addEventListener('mousemove',dm);window.addEventListener('mouseup',de);
+    w.addEventListener('touchstart',ds,{passive:true});window.addEventListener('touchmove',dm,{passive:false});window.addEventListener('touchend',de);
+    if(NATIVE){
+      // Native mod: konum FusedLocation'dan, yön Rotation Vector'dan köprüyle gelir.
+      // navigator.geolocation WebView'de WebChromeClient olmadan reddedilir; hiç deneme
+      // (açılıştaki sahte "Konuma erişilemedi" uyarısının kökü buydu).
+      ElifaCompass.nativeMode(); // yarış durumu olmasın diye butonu baştan gizle
+      $('status').textContent='Konum alınıyor…';
+    }else{
+      locate(); // otomatik konum (PWA/TWA/tarayıcı)
+      // Döngü artık koşulsuz dönmüyor; ilk açı geldiğinde startLoop() uyandırıyor (pil).
+      // iOS dışı cihazlarda pusulayı sessizce başlat
+      if(!(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function')){
+        if('ondeviceorientationabsolute' in window||'ondeviceorientation' in window){attach();}
+      }
+    }
+    setupTheme();
+    // Native tarafa "JS hazır" sinyali: onPageFinished/ElifaCompass yarışını kalıcı çözer.
+    // Eski APK'da jsReady yoksa sessizce geçer, geriye dönük uyumlu.
+    if(NATIVE&&typeof window.ElifaNative.jsReady==='function'){try{window.ElifaNative.jsReady();}catch(e){}}
+  }
+
+  // ============================================================
+  //  TEMA SİSTEMİ — 17 düz + 4 motifli hazır tema (gerçek logolu mini önizleme)
+  // ============================================================
+  const LOGO_TPL = `<path transform="translate(285,2)" fill="var(--t-hilal)" stroke="none" d="M0 0 C0 0.66 0 1.32 0 2 C-0.674 2.186 -1.347 2.372 -2.041 2.563 C-9.702 4.681 -17.353 6.832 -25 9 C-25.797 9.223 -26.595 9.447 -27.416 9.677 C-44.296 14.447 -60.289 21.802 -75.826 29.874 C-78.289 31.15 -80.762 32.406 -83.234 33.664 C-92.888 38.607 -102.159 43.687 -111 50 C-112.37 50.949 -113.741 51.897 -115.113 52.844 C-126.567 60.782 -137.187 69.263 -147.434 78.723 C-149.637 80.678 -151.852 82.42 -154.25 84.125 C-157.753 86.662 -160.385 89.554 -163.152 92.863 C-165.8 95.925 -168.69 98.715 -171.594 101.531 C-189.552 119.956 -204.208 141.784 -217 164 C-217.536 164.921 -218.071 165.841 -218.623 166.79 C-261.18 240.443 -272.606 333.771 -251.188 416.062 C-250.183 419.727 -249.109 423.366 -248 427 C-247.856 427.475 -247.856 427.475 -247.13 429.881 C-237.988 459.709 -225.155 488.879 -208 515 C-207.696 515.48 -207.696 515.48 -206.16 517.91 C-201.546 525.072 -196.384 531.667 -191.012 538.262 C-188.653 541.164 -186.389 544.122 -184.155 547.121 C-179.694 553.09 -174.858 558.349 -169.512 563.523 C-167.415 565.591 -165.507 567.679 -163.625 569.938 C-156.26 578.536 -147.344 585.899 -138.535 592.965 C-136.728 594.416 -134.945 595.897 -133.18 597.398 C-127.482 602.158 -121.263 606.262 -115.168 610.491 C-113.26 611.819 -111.363 613.163 -109.469 614.512 C-98.575 622.143 -86.84 628.291 -75.052 634.414 C-73.213 635.369 -71.378 636.332 -69.55 637.309 C-42.27 651.852 -10.093 660.174 20.125 665.75 C21.196 665.949 22.267 666.148 23.371 666.353 C41.206 669.462 59.051 670.383 77.125 670.312 C77.614 670.312 77.614 670.312 80.089 670.307 C95.906 670.258 111.363 669.561 127 667 C128.045 666.834 129.089 666.667 130.166 666.496 C165.155 660.768 198.42 649.993 230 634 C231.033 633.483 232.066 632.966 233.131 632.434 C244.692 626.641 255.588 620.694 266 613 C267.388 612.027 268.779 611.059 270.172 610.094 C278.41 604.382 286.36 598.501 294 592 C294.502 591.59 294.502 591.59 297.043 589.516 C304.687 583.215 311.789 576.42 318.812 569.438 C319.248 569.006 319.248 569.006 321.453 566.825 C327.391 560.859 332.771 554.592 338 548 C339.097 546.641 340.195 545.283 341.293 543.926 C342.258 542.722 343.223 541.517 344.188 540.312 C344.428 540.013 344.428 540.013 345.646 538.498 C351.701 530.936 357.248 523.265 362.312 515 C362.596 514.539 362.596 514.539 364.03 512.204 C383.929 479.638 399.504 444.308 408 407 C408.33 407 408.66 407 409 407 C408.518 415.695 406.516 423.969 404.375 432.375 C404.196 433.084 404.016 433.793 403.832 434.523 C390.046 488.77 361.63 537.098 325 579 C324.553 579.513 324.106 580.026 323.645 580.555 C316.209 589.038 308.12 596.717 299.814 604.334 C298.261 605.761 296.717 607.198 295.176 608.637 C289.118 614.227 282.682 619.183 276 624 C275.361 624.463 274.723 624.926 274.065 625.403 C244.265 646.958 212.063 664.645 177 676 C176.031 676.322 175.063 676.644 174.065 676.976 C138.713 688.697 102.735 694.239 65.562 694.188 C65.122 694.187 65.122 694.187 62.894 694.185 C-18.314 693.998 -95.12 664.882 -158 614 C-159.027 613.18 -160.055 612.36 -161.113 611.516 C-169.497 604.669 -177.147 597.065 -184.812 589.438 C-185.348 588.907 -185.884 588.376 -186.437 587.829 C-193.429 580.89 -199.906 573.757 -206 566 C-206.609 565.239 -207.219 564.479 -207.846 563.695 C-230.725 535.095 -248.334 503.938 -262 470 C-262.348 469.136 -262.697 468.272 -263.056 467.381 C-274.831 437.786 -281.558 405.748 -284 374 C-284.027 373.659 -284.027 373.659 -284.167 371.933 C-286.596 340.748 -284.593 309.736 -279 279 C-278.821 277.977 -278.642 276.954 -278.458 275.9 C-274.171 251.569 -266.879 228.62 -257 206 C-256.627 205.136 -256.255 204.273 -255.871 203.383 C-248.325 185.951 -239.741 169.67 -229.218 153.854 C-227.589 151.374 -226.049 148.843 -224.5 146.312 C-220.554 140.091 -215.97 134.389 -211.345 128.665 C-210.116 127.144 -208.898 125.615 -207.68 124.086 C-203.2 118.514 -198.516 113.185 -193.629 107.97 C-191.528 105.72 -189.714 103.571 -188 101 C-187.34 101 -186.68 101 -186 101 C-185.743 100.414 -185.486 99.827 -185.22 99.223 C-183.893 96.805 -182.481 95.308 -180.473 93.426 C-180.12 93.094 -180.12 93.094 -178.338 91.416 C-177.587 90.722 -176.836 90.028 -176.062 89.312 C-175.294 88.596 -174.526 87.88 -173.734 87.143 C-168.005 81.841 -162.137 76.826 -156 72 C-155.243 71.375 -154.487 70.75 -153.707 70.105 C-148.569 65.88 -143.241 61.965 -137.812 58.125 C-137.167 57.668 -136.521 57.21 -135.855 56.739 C-133.58 55.144 -131.291 53.572 -129 52 C-127.926 51.25 -126.853 50.5 -125.746 49.728 C-116.165 43.118 -106.192 37.623 -95.812 32.375 C-94.997 31.96 -94.181 31.545 -93.341 31.117 C-81.461 25.082 -69.634 19.299 -57 15 C-56.484 14.821 -56.484 14.821 -53.87 13.918 C-13.245 0 -13.245 0 0 0 Z"/> <path transform="translate(348,79)" fill="__YILDIZ__"  d="M0 0 C0.33 0 0.66 0 1 0 C3.282 35.189 5.461 70.384 7.543 105.586 C7.652 107.427 7.761 109.267 7.87 111.108 C8.816 127.102 9.759 143.096 10.7 159.09 C11.258 168.566 11.817 178.042 12.378 187.518 C12.693 192.827 13.005 198.135 13.316 203.444 C13.508 206.716 13.702 209.988 13.896 213.259 C13.985 214.765 14.073 216.27 14.161 217.776 C14.593 225.209 15.081 232.608 16 240 C16.629 239.432 17.258 238.863 17.906 238.277 C21.894 234.68 25.883 231.086 29.938 227.562 C33.112 224.802 36.215 221.972 39.312 219.125 C42.871 215.874 46.485 212.76 50.25 209.75 C56.3 204.872 61.903 199.557 67.555 194.23 C70.678 191.29 73.863 188.436 77.113 185.637 C79.437 183.621 81.717 181.562 84 179.5 C85.667 178 87.333 176.5 89 175 C89.75 174.321 90.5 173.641 91.273 172.941 C91.967 172.321 92.66 171.701 93.375 171.062 C93.981 170.517 94.587 169.972 95.211 169.41 C97 168 97 168 99.102 167.059 C101.504 165.719 101.802 164.436 103 162 C105.102 160.105 105.102 160.105 107.625 158.188 C112.237 154.615 116.652 150.887 121 147 C121 151.349 118.304 153.223 115.438 156.188 C114.325 157.364 113.213 158.541 112.102 159.719 C111.563 160.286 111.025 160.853 110.47 161.438 C108.704 163.315 106.998 165.238 105.312 167.188 C102.743 170.157 100.132 173.085 97.5 176 C94.229 179.624 90.998 183.279 87.793 186.961 C85.822 189.203 83.818 191.414 81.812 193.625 C78.235 197.584 74.762 201.618 71.312 205.688 C66.425 211.443 61.332 216.968 56.148 222.457 C51.939 226.937 47.929 231.544 43.997 236.269 C39.191 242.023 34.109 247.515 29 253 C34.163 253.808 39.265 254.272 44.481 254.562 C45.309 254.611 46.137 254.659 46.99 254.709 C49.752 254.87 52.514 255.027 55.276 255.183 C57.263 255.298 59.25 255.413 61.237 255.529 C65.513 255.777 69.789 256.022 74.065 256.267 C80.853 256.655 87.641 257.048 94.429 257.441 C107.645 258.206 120.861 258.966 134.077 259.726 C150.826 260.69 167.575 261.655 184.324 262.624 C189.952 262.95 195.58 263.274 201.209 263.597 C246.858 266.211 246.858 266.211 269 268 C268.67 268.66 268.34 269.32 268 270 C252.334 270.945 236.667 271.882 221 272.812 C219.833 272.882 218.667 272.951 217.465 273.022 C187.686 274.789 157.91 276.479 128.107 277.788 C104.798 278.813 81.515 280.156 58.229 281.598 C56.132 281.728 54.035 281.857 51.938 281.987 C49.379 282.145 46.82 282.305 44.262 282.467 C43.125 282.537 41.987 282.608 40.816 282.68 C40.324 282.711 40.324 282.711 37.834 282.868 C34.886 283.005 31.952 283.022 29 283 C33.557 289.456 38.726 295.135 44.109 300.895 C46.906 303.886 49.613 306.946 52.293 310.043 C54.336 312.386 56.417 314.693 58.5 317 C61.764 320.617 64.988 324.264 68.188 327.938 C70.272 330.31 72.384 332.656 74.5 335 C77.764 338.617 80.988 342.264 84.188 345.938 C86.272 348.31 88.384 350.656 90.5 353 C93.767 356.62 96.995 360.27 100.195 363.949 C102.23 366.261 104.302 368.535 106.375 370.812 C111.888 376.921 117.43 383.145 122 390 C117.914 388.356 115.065 385.432 111.938 382.438 C107.964 378.695 103.966 375.085 99.688 371.688 C94.145 367.245 89.047 362.394 83.901 357.506 C80.228 354.035 76.525 350.705 72.562 347.562 C66.868 343.032 61.672 338.027 56.407 333.013 C51.631 328.483 46.75 324.149 41.681 319.951 C37.216 316.237 32.955 312.328 28.751 308.321 C25.726 305.471 22.587 302.859 19.296 300.317 C18.893 300.006 18.893 300.006 16.854 298.429 C16.242 297.957 15.63 297.486 15 297 C14.959 298.266 14.918 299.532 14.876 300.837 C14.123 322.288 12.784 343.706 11.508 365.131 C11.176 370.716 10.847 376.301 10.517 381.886 C9.964 391.244 9.409 400.601 8.853 409.958 C8.211 420.748 7.573 431.538 6.935 442.328 C6.319 452.766 5.701 463.204 5.082 473.642 C4.82 478.061 4.559 482.481 4.298 486.901 C3.99 492.101 3.681 497.301 3.372 502.501 C3.259 504.4 3.146 506.299 3.034 508.199 C2.467 517.81 1.875 527.411 1 537 C0.67 537 0.34 537 0 537 C-3.392 482.771 -6.713 428.539 -9.967 374.302 C-10.284 369.009 -10.603 363.717 -10.923 358.425 C-11.316 351.913 -11.707 345.4 -12.096 338.888 C-12.296 335.53 -12.498 332.172 -12.701 328.814 C-12.924 325.137 -13.143 321.46 -13.361 317.783 C-13.394 317.249 -13.394 317.249 -13.559 314.545 C-13.903 308.684 -14.062 302.871 -14 297 C-19.4 301.183 -24.553 305.399 -29.312 310.301 C-33.251 314.267 -37.582 317.817 -41.871 321.395 C-48.632 327.039 -55.137 332.879 -61.535 338.932 C-66.078 343.205 -70.772 347.157 -75.645 351.051 C-78.395 353.327 -80.868 355.78 -83.352 358.34 C-87.373 362.389 -91.817 365.996 -96.164 369.688 C-104.293 376.603 -112.211 383.703 -120 391 C-120 385.474 -115.23 381.293 -111.562 377.438 C-110.192 376.134 -108.821 374.83 -107.449 373.527 C-102.976 369.177 -99.097 364.485 -95.188 359.625 C-93.372 357.447 -91.539 355.463 -89.5 353.5 C-86.735 350.83 -84.336 348.004 -81.938 345 C-77.546 339.539 -72.829 334.447 -68.024 329.349 C-64.483 325.591 -61.006 321.8 -57.637 317.887 C-55.621 315.563 -53.562 313.283 -51.5 311 C-48.241 307.389 -45.021 303.748 -41.828 300.078 C-38.929 296.783 -35.971 293.542 -33.016 290.297 C-31.23 288.262 -29.588 286.191 -28 284 C-33.171 283.01 -38.285 282.661 -43.53 282.367 C-44.474 282.312 -45.419 282.257 -46.392 282.199 C-49.524 282.016 -52.657 281.838 -55.789 281.66 C-58.007 281.532 -60.225 281.404 -62.442 281.275 C-67.118 281.005 -71.793 280.737 -76.469 280.471 C-82.321 280.138 -88.172 279.799 -94.023 279.459 C-117.095 278.12 -140.166 276.861 -163.256 275.856 C-183.658 274.965 -204.04 273.773 -224.424 272.545 C-229.26 272.254 -234.097 271.967 -238.934 271.68 C-248.289 271.123 -257.645 270.563 -267 270 C-267.33 269.34 -267.66 268.68 -268 268 C-239.211 265.978 -210.417 264.152 -181.605 262.508 C-176.447 262.212 -171.29 261.914 -166.132 261.616 C-150.931 260.738 -135.73 259.865 -120.529 258.993 C-108.591 258.308 -96.654 257.622 -84.716 256.931 C-78.615 256.579 -72.514 256.229 -66.412 255.881 C-62.64 255.665 -58.869 255.447 -55.097 255.229 C-53.353 255.128 -51.61 255.028 -49.866 254.93 C-47.484 254.795 -45.103 254.657 -42.721 254.518 C-42.036 254.48 -41.351 254.442 -40.645 254.403 C-36.379 254.149 -32.218 253.654 -28 253 C-28.407 252.573 -28.815 252.146 -29.234 251.706 C-42.637 237.618 -42.637 237.618 -47.5 231.5 C-51.267 226.762 -55.335 222.385 -59.5 218 C-64.454 212.784 -69.138 207.483 -73.621 201.852 C-77.79 196.855 -82.308 192.179 -86.77 187.445 C-89.71 184.322 -92.564 181.137 -95.363 177.887 C-97.379 175.563 -99.438 173.283 -101.5 171 C-104.775 167.37 -108.015 163.714 -111.227 160.027 C-114.46 156.33 -117.732 152.667 -121 149 C-120.67 148.34 -120.34 147.68 -120 147 C-119.299 147.641 -118.597 148.281 -117.875 148.941 C-112.966 153.416 -108.041 157.865 -103.027 162.223 C-100.665 164.294 -98.332 166.395 -96 168.5 C-93.019 171.19 -90.028 173.863 -87 176.5 C-83.105 179.893 -79.272 183.352 -75.438 186.812 C-73.306 188.726 -71.16 190.619 -69 192.5 C-65.105 195.893 -61.272 199.352 -57.438 202.812 C-55.306 204.726 -53.16 206.619 -51 208.5 C-47.105 211.893 -43.272 215.352 -39.438 218.812 C-36.674 221.293 -33.88 223.735 -31.078 226.172 C-27.783 229.071 -24.542 232.029 -21.297 234.984 C-19.26 236.771 -17.176 238.39 -15 240 C-13.016 217.475 -11.736 194.909 -10.407 172.338 C-10.081 166.816 -9.752 161.293 -9.423 155.77 C-8.803 145.337 -8.185 134.903 -7.568 124.469 C-6.462 105.771 -5.352 87.074 -4.241 68.376 C-3.852 61.831 -3.465 55.286 -3.078 48.741 C-2.837 44.665 -2.595 40.589 -2.353 36.513 C-2.242 34.637 -2.131 32.761 -2.021 30.885 C-1.414 20.584 -0.769 10.29 0 0 Z"/>`;
+  const THEMES = [
+    {key:"orijinal",label:"Orijinal",zemin:"#ffffff",hilal:"#141414",yildiz:"#1f3a68",halka:"#1f3a68"},
+    {key:"zumrut",label:"Zümrüt",zemin:"#fbfcfa",hilal:"#0e3a2c",yildiz:"#0f7a52",halka:"#0c5a40"},
+    {key:"zumrut_gece",label:"Zümrüt Gece",zemin:"#11302a",hilal:"#ffffff",yildiz:"#eef3ee",halka:"#cfe0d4"},
+    {key:"gri",label:"Gri & Beyaz",zemin:"#f4f5f7",hilal:"#2f343c",yildiz:"#525b68",halka:"#3c424b"},
+    {key:"gece",label:"Gece & Altın",zemin:"#0c1120",hilal:"#c8a24a",yildiz:"#c8a24a",halka:"#c8a24a"},
+    {key:"yakut",label:"Yakut",zemin:"#180a0e",hilal:"#b23a52",yildiz:"#b23a52",halka:"#b23a52"},
+    {key:"turkuaz",label:"Turkuaz",zemin:"#ffffff",hilal:"#0d3b3f",yildiz:"#0d8a93",halka:"#0d5f66"},
+    {key:"mor",label:"Patlıcan Moru",zemin:"#15101c",hilal:"#8a5cc4",yildiz:"#8a5cc4",halka:"#8a5cc4"},
+    {key:"kahve",label:"Kahve & Bej",zemin:"#f3ece1",hilal:"#3b2a1c",yildiz:"#7a5230",halka:"#5a3d24"},
+    {key:"antrasit",label:"Antrasit",zemin:"#1a1d22",hilal:"#9aa3b0",yildiz:"#9aa3b0",halka:"#c4ccd6"},
+    {key:"gulkurusu",label:"Gül Kurusu",zemin:"#fbf2f1",hilal:"#5c3a3f",yildiz:"#b06a72",halka:"#8a4f56"},
+    {key:"okyanus",label:"Okyanus",zemin:"#eef4f8",hilal:"#0a2740",yildiz:"#15639c",halka:"#0f4a73"},
+    {key:"zeytin",label:"Zeytin",zemin:"#f6f4ea",hilal:"#2b2e1f",yildiz:"#5e5e2a",halka:"#44441f"},
+    {key:"safir",label:"Safir Gece",zemin:"#0a0f1c",hilal:"#3a72d0",yildiz:"#3a72d0",halka:"#5b8de0"},
+    {key:"mercan",label:"Mercan",zemin:"#fff4f0",hilal:"#5c2a1f",yildiz:"#e0603f",halka:"#b8472b"},
+    {key:"lavanta",label:"Lavanta",zemin:"#f5f2fb",hilal:"#3d3357",yildiz:"#7c6bb0",halka:"#5f5190"},
+    {key:"siyahbeyaz",label:"Siyah & Beyaz",zemin:"#ffffff",hilal:"#0a0a0a",yildiz:"#1a1a1a",halka:"#1a1a1a"}
+  ];
+
+  const MOTIF_THEMES = [
+    {key:"selcuklu_yildiz",label:"Selçuklu Yıldızı",zemin:"#fbf7ee",hilal:"#1a1a1a",yildiz:"#1f3a68",halka:"#1f3a68",motif:"selcuk",mcol:"#1f3a68"},
+    {key:"osmanli_lale",label:"Osmanlı Lale",zemin:"#fdf6f4",hilal:"#3a1f2a",yildiz:"#c0392b",halka:"#8a2b3a",motif:"lale",mcol:"#c0392b"},
+    {key:"cini_mavi",label:"Çini Mavisi",zemin:"#eef4fa",hilal:"#0a2740",yildiz:"#1e6fa8",halka:"#15527e",motif:"cintamani",mcol:"#1e6fa8"},
+    {key:"geometrik_altin",label:"Geometrik Altın",zemin:"#11131c",hilal:"#c8a24a",yildiz:"#c8a24a",halka:"#c8a24a",motif:"geo",mcol:"#c8a24a"},
+    {key:"zumrut_arabesk",label:"Zümrüt Arabesk",zemin:"#f0f7f3",hilal:"#0f3d2e",yildiz:"#0f7a52",halka:"#0f5138",motif:"arabesk",mcol:"#0f7a52"},
+    {key:"bordo_rumi",label:"Bordo Rumi",zemin:"#1a0e12",hilal:"#a23a4a",yildiz:"#a23a4a",halka:"#a23a4a",motif:"rumi",mcol:"#a23a4a"},
+    {key:"turkuaz_cini",label:"Turkuaz Çini",zemin:"#eef8f8",hilal:"#0d3b3f",yildiz:"#0d8a93",halka:"#0d5f66",motif:"cintamani",mcol:"#0d8a93"},
+    {key:"mor_sems",label:"Mor Şems",zemin:"#15101c",hilal:"#9a6dd0",yildiz:"#9a6dd0",halka:"#9a6dd0",motif:"sems",mcol:"#9a6dd0"},
+    {key:"bej_hatai",label:"Bej Hatai",zemin:"#f5efe2",hilal:"#3b2a1c",yildiz:"#8a6230",halka:"#5a3d24",motif:"hatai",mcol:"#8a6230"},
+    {key:"gece_geometri",label:"Gece Geometri",zemin:"#0e1116",hilal:"#7d8794",yildiz:"#7d8794",halka:"#aab2bd",motif:"geo",mcol:"#7d8794"},
+    {key:"gul_arabesk",label:"Gül Arabesk",zemin:"#fcf3f3",hilal:"#5c3a3f",yildiz:"#b8606a",halka:"#8a4f56",motif:"arabesk",mcol:"#b8606a"},
+    {key:"lacivert_rumi",label:"Lacivert Rumi",zemin:"#eef2f8",hilal:"#141414",yildiz:"#1f3a68",halka:"#1f3a68",motif:"rumi",mcol:"#1f3a68"},
+    {key:"zeytin_lale",label:"Zeytin Lale",zemin:"#f4f3e8",hilal:"#2b2e1f",yildiz:"#5e6a2a",halka:"#44441f",motif:"lale",mcol:"#5e6a2a"},
+    {key:"safir_sems",label:"Safir Şems",zemin:"#0a0f1c",hilal:"#3a72d0",yildiz:"#3a72d0",halka:"#5b8de0",motif:"sems",mcol:"#3a72d0"},
+    {key:"mercan_hatai",label:"Mercan Hatai",zemin:"#fff3ef",hilal:"#5c2a1f",yildiz:"#e0603f",halka:"#b8472b",motif:"hatai",mcol:"#e0603f"},
+    {key:"yoruk_kilim",label:"Yörük Kilimi",zemin:"#181b20",hilal:"#9aa3b0",yildiz:"#9aa3b0",halka:"#c4ccd6",motif:"yoruk",mcol:"#9aa3b0"}
+  ];
+
+  // Motif SVG pattern üretici (id'yi benzersiz tut). op: opaklık.
+  function motifPattern(id, type, color, op){
+    const c=color, o=op||0.20;
+    const P={
+      selcuk:`<pattern id="${id}" width="20" height="20" patternUnits="userSpaceOnUse"><g stroke="${c}" stroke-width="0.6" fill="none" opacity="${o}"><path d="M10 2 L12.5 7.5 L18 10 L12.5 12.5 L10 18 L7.5 12.5 L2 10 L7.5 7.5 Z"/><rect x="0" y="0" width="20" height="20"/></g></pattern>`,
+      cintamani:`<pattern id="${id}" width="24" height="20" patternUnits="userSpaceOnUse"><g fill="${c}" opacity="${o}"><circle cx="6" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="10" cy="12" r="2"/></g><g stroke="${c}" stroke-width="0.7" fill="none" opacity="${o}"><path d="M0 17 q3 -3 6 0 t6 0 t6 0 t6 0"/></g></pattern>`,
+      geo:`<pattern id="${id}" width="22" height="38" patternUnits="userSpaceOnUse"><g stroke="${c}" stroke-width="0.6" fill="none" opacity="${o}"><path d="M11 1 L21 7 L21 19 L11 25 L1 19 L1 7 Z"/><path d="M11 25 L21 31 M11 25 L1 31"/></g></pattern>`,
+      lale:`<pattern id="${id}" width="22" height="24" patternUnits="userSpaceOnUse"><g fill="${c}" opacity="${o}"><path d="M11 20 C7 16 7 10 11 6 C15 10 15 16 11 20 Z"/></g></pattern>`,
+      arabesk:`<pattern id="${id}" width="26" height="26" patternUnits="userSpaceOnUse"><g stroke="${c}" stroke-width="0.7" fill="none" opacity="${o}"><path d="M2 13 C8 2 18 2 13 13 C8 24 18 24 24 13"/><path d="M13 2 C24 8 24 18 13 13 C2 8 2 18 13 24" opacity="0.6"/></g></pattern>`,
+      rumi:`<pattern id="${id}" width="24" height="24" patternUnits="userSpaceOnUse"><g stroke="${c}" stroke-width="0.8" fill="none" opacity="${o}"><path d="M4 20 C4 10 12 6 12 12 C12 16 8 16 10 12 C14 6 20 10 20 20"/></g></pattern>`,
+      sems:`<pattern id="${id}" width="30" height="30" patternUnits="userSpaceOnUse"><g stroke="${c}" stroke-width="0.6" fill="none" opacity="${o}"><circle cx="15" cy="15" r="3"/><line x1="15" y1="5" x2="15" y2="9"/><line x1="15" y1="21" x2="15" y2="25"/><line x1="5" y1="15" x2="9" y2="15"/><line x1="21" y1="15" x2="25" y2="15"/><line x1="8" y1="8" x2="11" y2="11"/><line x1="19" y1="19" x2="22" y2="22"/><line x1="22" y1="8" x2="19" y2="11"/><line x1="11" y1="19" x2="8" y2="22"/></g></pattern>`,
+      hatai:`<pattern id="${id}" width="26" height="26" patternUnits="userSpaceOnUse"><g fill="${c}" opacity="${o}"><circle cx="13" cy="13" r="2"/><ellipse cx="13" cy="7" rx="1.6" ry="3"/><ellipse cx="13" cy="19" rx="1.6" ry="3"/><ellipse cx="7" cy="13" rx="3" ry="1.6"/><ellipse cx="19" cy="13" rx="3" ry="1.6"/></g></pattern>`,
+      yoruk:`<pattern id="${id}" width="28" height="28" patternUnits="userSpaceOnUse"><g stroke="${c}" stroke-width="0.8" fill="none" opacity="${o}" stroke-linejoin="miter"><path d="M14 6 L14 11 M14 8 L11 8 L11 10 M14 8 L17 8 L17 10 M14 11 L10 15 L10 20 L12 20 L12 16 M14 11 L18 15 L18 20 L16 20 L16 16 M12 16 L16 16"/><path d="M4 4 q2 -2 4 0 M4 4 q-2 2 0 4 M24 4 q-2 -2 -4 0 M24 4 q2 2 0 4"/><path d="M4 24 q2 2 4 0 M24 24 q-2 2 -4 0"/></g></pattern>`
+    };
+    return P[type]||'';
+  }
+
+
+  function shade(hex, amt){
+    let c=hex.replace('#',''); if(c.length===3)c=c.split('').map(x=>x+x).join('');
+    let r=parseInt(c.slice(0,2),16),g=parseInt(c.slice(2,4),16),b=parseInt(c.slice(4,6),16);
+    const f=(v)=> amt<0 ? Math.round(v*(1+amt)) : Math.round(v+(255-v)*amt);
+    const h=(v)=>('0'+Math.max(0,Math.min(255,f(v))).toString(16)).slice(-2);
+    return '#'+h(r)+h(g)+h(b);
+  }
+  function isLight(hex){
+    let c=hex.replace('#',''); if(c.length===3)c=c.split('').map(x=>x+x).join('');
+    const r=parseInt(c.slice(0,2),16),g=parseInt(c.slice(2,4),16),b=parseInt(c.slice(4,6),16);
+    return (0.299*r+0.587*g+0.114*b) > 150;
+  }
+  // Bir temayı tüm CSS değişkenlerine uygula
+  function applyTheme(t){
+    const root=document.documentElement, S=root.style;
+    S.setProperty('--t-zemin', t.zemin);
+    S.setProperty('--t-hilal', t.hilal);
+    S.setProperty('--t-igne', t.yildiz);
+    S.setProperty('--t-igne-koyu', shade(t.yildiz,-0.35));
+    S.setProperty('--t-igne-acik', shade(t.yildiz,0.28));
+    S.setProperty('--t-halka', t.halka);
+    S.setProperty('--t-kabe', t.yildiz);
+    S.setProperty('--t-buton', t.yildiz);
+    S.setProperty('--parlamento', t.yildiz);
+    S.setProperty('--t-yazi', isLight(t.zemin)? t.yildiz : '#f3f1ea');
+    S.setProperty('--t-yazi-ikincil', isLight(t.zemin)? shade(t.zemin, isLight(t.zemin)?-0.45:0.55) : shade(t.zemin,0.55));
+    // Kadran iç yüzeyi: açık temada zemine göre hafif vinyet (ortadan dışa hafifçe koyulaşır),
+    // koyu temada tam tersi — ortada hafif bir 'aydınlanma' (highlight) verir. Böylece
+    // amblem, hangi tema seçilirse seçilsin kendi zemininin üstünde net görünür.
+    const lightBg = isLight(t.zemin);
+    S.setProperty('--t-yuz-orta', lightBg ? shade(t.zemin,-0.025) : shade(t.zemin,0.10));
+    S.setProperty('--t-yuz-dis', lightBg ? shade(t.zemin,-0.06) : shade(t.zemin,0.02));
+    applyMotif(t.motif, t.mcol);   // motifliyse kadran zeminine desen bas, değilse temizle
+    kaabaBuiltFor=null; render();
+  }
+  // Kadran yüzüne motif uygula (sadece motifli temalarda). Çok hafif opaklık → okunurluk korunur.
+  function applyMotif(type, color){
+    const host=document.getElementById('dialMotif');
+    if(!host) return;
+    if(!type){ host.innerHTML=''; return; }
+    const pid='dialPat';
+    host.innerHTML = `<defs>${motifPattern(pid, type, color, 0.10)}</defs>
+      <circle cx="200" cy="200" r="171" fill="url(#${pid})"/>`;
+  }
+  function saveTheme(key){ try{ localStorage.setItem('elifa-theme-key', key); }catch(e){} }
+  function loadSaved(){
+    try{ const k=localStorage.getItem('elifa-theme-key'); if(k){ const t=ALL_THEMES().find(x=>x.key===k); if(t){ activeKey=k; applyTheme(t); } } }catch(e){}
+  }
+
+  // gerçek logolu mini önizleme
+  function miniLogo(t){
+    const lg = LOGO_TPL.replace(/__HILAL__/g, t.hilal).replace(/__YILDIZ__/g, t.yildiz);
+    const pid = 'mp_'+t.key;
+    const motifDefs = t.motif ? `<defs>${motifPattern(pid, t.motif, t.mcol, 0.20)}</defs>` : '';
+    const motifFill = t.motif ? `<circle cx="50" cy="50" r="48" fill="url(#${pid})"/>` : '';
+    return `<svg class="ts-mini" viewBox="0 0 100 100">${motifDefs}
+      <circle cx="50" cy="50" r="48" fill="${t.zemin}"/>
+      ${motifFill}
+      <circle cx="50" cy="50" r="48" fill="none" stroke="${t.halka}" stroke-width="1.5"/>
+      <g transform="scale(0.25)"><g transform="translate(200,200) scale(0.439) translate(-348.5,-347.5)">${lg}</g></g>
+    </svg>`;
+  }
+
+  let activeKey='orijinal';
+  function ALL_THEMES(){ return THEMES.concat(MOTIF_THEMES); }
+  function chipHTML(t){
+    return `<button class="ts-chip" data-key="${t.key}">
+        <span class="ts-ring ${t.key===activeKey?'sel':''}">${miniLogo(t)}${t.key===activeKey?'<span class="ck">✓</span>':''}</span>
+        <span class="ts-clabel">${t.label}</span>
+      </button>`;
+  }
+  function renderThemeGrid(){
+    const host=$('tsThemes');
+    host.innerHTML =
+      `<div class="ts-subsec">Düz Temalar</div>` +
+      `<div class="ts-grid">${THEMES.map(chipHTML).join('')}</div>` +
+      `<div class="ts-subsec">Motifli Temalar</div>` +
+      `<div class="ts-grid">${MOTIF_THEMES.map(chipHTML).join('')}</div>`;
+    host.querySelectorAll('.ts-chip').forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        const t=ALL_THEMES().find(x=>x.key===btn.dataset.key);
+        activeKey=t.key; applyTheme(t); saveTheme(t.key); renderThemeGrid();
+      });
+    });
+  }
+
+  function openTheme(){ renderThemeGrid(); $('themeScrim').classList.add('show'); $('themeSheet').classList.add('show'); }
+  function closeTheme(){ $('themeScrim').classList.remove('show'); $('themeSheet').classList.remove('show'); }
+
+  function setupTheme(){
+    loadSaved();
+    $('btnTheme').addEventListener('click',openTheme);
+    $('tsClose').addEventListener('click',closeTheme);
+    $('themeScrim').addEventListener('click',closeTheme);
+  }
+  if(document.readyState!=='loading')init();else document.addEventListener('DOMContentLoaded',init);
+})();
+</script>
+</body>
+</html>
